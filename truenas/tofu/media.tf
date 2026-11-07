@@ -1,0 +1,102 @@
+import {
+  to = truenas_dataset.media
+  id = "data/media"
+}
+
+import {
+  to = truenas_dataset.books
+  id = "data/media/books"
+}
+
+import {
+  to = truenas_dataset.movies
+  id = "data/media/movies"
+}
+
+import {
+  to = truenas_dataset.documents
+  id = "data/media/documents"
+}
+
+resource "truenas_dataset" "media" {
+  name = "data/media"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_dataset" "books" {
+  name = "data/media/books"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_dataset" "movies" {
+  name = "data/media/movies"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_dataset" "documents" {
+  name = "data/media/documents"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = truenas_nfs_share.movies
+  id = "5"
+}
+
+import {
+  to = truenas_nfs_share.books
+  id = "6"
+}
+
+import {
+  to = truenas_nfs_share.documents
+  id = "7"
+}
+
+resource "truenas_nfs_share" "movies" {
+  path     = truenas_dataset.movies.mountpoint
+  enabled  = true
+  hosts    = []
+  networks = []
+  ro       = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_nfs_share" "books" {
+  path     = truenas_dataset.books.mountpoint
+  enabled  = true
+  hosts    = []
+  networks = []
+  ro       = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_nfs_share" "documents" {
+  path     = truenas_dataset.documents.mountpoint
+  enabled  = true
+  hosts    = []
+  networks = []
+  ro       = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

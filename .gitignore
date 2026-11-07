@@ -1,0 +1,23 @@
+# Local secrets and OpenTofu state
+**/.env
+**/.env.*
+!**/.env.example
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.plan
+*.tfplan
+**/.terraform/
+
+# Service state must remain on the Docker VM or NAS, not in Git
+stacks/**/config/
+stacks/**/cache/
+stacks/**/data/
+stacks/**/ingest/
+
+# Never commit a plaintext TrueNAS configuration export
+truenas/*.db
+truenas/*.tar
+truenas/*.tar.gz
+truenas/config-export-plain/

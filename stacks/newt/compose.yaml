@@ -1,0 +1,22 @@
+name: newt
+services:
+  newt:
+    image: fosrl/newt:latest
+    container_name: newt
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - PANGOLIN_ENDPOINT
+      - NEWT_ID
+      - NEWT_SECRET
+    networks:
+      - default
+      - cwa_default
+      - jellyfin_default
+networks:
+  default: {}
+  jellyfin_default:
+    external: true
+  cwa_default:
+    external: true

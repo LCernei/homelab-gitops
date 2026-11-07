@@ -1,0 +1,38 @@
+# Observed from TrueNAS SCALE 25.10.4. This is documentation, not an apply file.
+version: TrueNAS-25.10.4
+pool:
+  name: data
+  used: 306G
+  available: 1.50T
+datasets:
+  - name: data/media
+    mountpoint: /mnt/data/media
+    used: 303G
+  - name: data/media/movies
+    mountpoint: /mnt/data/media/movies
+    used: 303G
+  - name: data/media/books
+    mountpoint: /mnt/data/media/books
+    used: 28.1M
+  - name: data/media/documents
+    mountpoint: /mnt/data/media/documents
+    used: 96K
+  - name: data/users/lc
+    mountpoint: /mnt/data/users/lc
+    used: 136K
+nfs_shares:
+  - path: /mnt/data/media/movies
+    enabled: true
+    host_or_network_allowlist: []
+  - path: /mnt/data/media/books
+    enabled: true
+    host_or_network_allowlist: []
+  - path: /mnt/data/media/documents
+    enabled: true
+    host_or_network_allowlist: []
+snapshots:
+  data_datasets_observed: 0
+planned_backup_datasets:
+  - data/backups/homeassistant
+  - data/backups/docker-appdata
+  - data/backups/proxmox # optional, after measuring a VM backup
