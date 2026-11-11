@@ -1,5 +1,5 @@
-# Import the existing HAOS VM. Docker VM 200 is described separately in
-# docker_vm.tf as a new Debian 13 rebuild; template 9000 remains retired.
+# Import the existing HAOS VM. Debian VM 200 is described separately in
+# containers_vm.tf as a new Debian 13 rebuild; template 9000 remains retired.
 import {
   to = proxmox_virtual_environment_vm.haos
   id = "gmktecpve/201"

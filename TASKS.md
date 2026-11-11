@@ -4,8 +4,8 @@ This list reflects the state last inspected. “Configured” means a change was
 
 ## Completed setup
 
-- [x] Add selected Docker Compose definitions to `stacks/` while leaving Dockge and its live stack files in place.
-- [x] Remove the retired Grimmory stack from the Docker VM and repository; queue its waiting EPUB in CWA ingest.
+- [x] Add selected Compose definitions to `containers/` while leaving Dockge in place.
+- [x] Remove the retired Grimmory stack from the Debian VM and repository; queue its waiting EPUB in CWA ingest.
 - [x] Configure Docker to require the TrueNAS movies, books, and documents NFS mounts before startup.
 - [x] Record the inspected PVE layout and rebuild sequence in `docs/recovery.md`.
 - [x] Document a storage-conscious backup plan, including HAOS-specific restore steps, in `docs/backups.md`.
@@ -14,12 +14,12 @@ This list reflects the state last inspected. “Configured” means a change was
 - [x] Add repository guidance and a current-state inventory for people and automation.
 - [x] Record observed Proxmox and TrueNAS hardware in `docs/hardware.md`.
 - [x] Document the planned DNS, reverse-proxy, identity, TrueCommand, and GitOps architecture.
-- [x] Add import-first OpenTofu definitions for the existing Proxmox guests (historical: Docker VM and template were later decommissioned).
+- [x] Add import-first OpenTofu definitions for the existing Proxmox guests (historical: VM 200 and template were later decommissioned).
 
 ## Stage 1: Verify the existing storage guard
 
 - [x] After rebuilding Debian VM 200, confirm all four NAS automounts (movies, books, documents, app-data) work over NFSv4.2.
-- [ ] During that window, validate the Docker startup dependency with a planned Docker restart; confirm expected service behavior and check logs.
+- [ ] During that window, validate the container service mount dependency with a planned Docker service restart; confirm expected behavior and check logs.
 - [ ] Update `docs/recovery.md` with the observed result and any required repair steps.
 - [x] Record the TrueNAS DIMM manufacturer and part number from the privileged SMBIOS query in `docs/hardware.md`.
 
@@ -27,7 +27,7 @@ This list reflects the state last inspected. “Configured” means a change was
 
 These decisions are prerequisites for creating backup targets and defining them in IaC.
 
-- [ ] Confirm which Docker app-state paths are required for recovery, including CWA config/ingest, Jellyfin config, qBittorrent config, Newt secrets, and Dockge state.
+- [ ] Confirm which container app-state paths are required for recovery, including CWA config/ingest, Jellyfin config, qBittorrent config, Newt secrets, and Dockge state.
 - [ ] Decide whether media snapshots are sufficient for the books and downloaded media, or whether any data needs a separate backup copy.
 - [ ] Confirm stable client IPs and access rules for HAOS, the Debian VM, and PVE before creating restricted NFS backup shares.
 - [ ] Choose snapshot and backup retention limits that fit the NAS's available capacity.
@@ -37,9 +37,9 @@ These decisions are prerequisites for creating backup targets and defining them 
 
 After Stage 2 decisions are recorded in `docs/backups.md`:
 
-- [ ] Create separate TrueNAS backup datasets and restricted NFS shares for HAOS and Docker app data; add `proxmox` only if a measured VM backup justifies it.
+- [ ] Create separate TrueNAS backup datasets and restricted NFS shares for HAOS and container app data; add `proxmox` only if a measured VM backup justifies it.
 - [ ] Configure automatic HAOS backups to the TrueNAS target and keep the emergency kit outside the NAS.
-- [ ] Configure backups for required Docker app-state directories; exclude regenerable caches.
+- [ ] Configure backups for required container app-state directories; exclude regenerable caches.
 - [ ] Configure ZFS snapshot schedules and bounded retention for media and backup datasets.
 - [ ] Measure initial backup sizes and verify pool capacity and retention behavior.
 - [ ] Test restoring at least one Compose app and one HAOS backup; record the exact steps and result.
@@ -51,28 +51,28 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Create a scoped TrueNAS API key outside Git and review an import-only OpenTofu plan for the existing media datasets and NFS shares.
 - [x] Import the four existing media datasets and three NFS shares; the reviewed apply reported 7 imported, 0 added, 0 changed, 0 destroyed.
 - [ ] Securely back up the resulting TrueNAS OpenTofu state outside this checkout.
-- [x] Declare and create `data/docker-appdata` as a separate protected TrueNAS OpenTofu resource after reviewing a one-addition plan.
+- [x] Declare and create the protected TrueNAS app-data dataset as a separate OpenTofu resource after reviewing a one-addition plan.
 - [x] Declare UID/GID 1000 and mode `770` for the app-data dataset mountpoint using the TrueNAS filesystem-permissions resource.
 - [x] Review and apply the permissions plan.
 - [x] Verify the effective app-data dataset owner/group/mode on TrueNAS after the successful OpenTofu apply (`1000:1000`, `770`).
 - [x] Create the read/write app-data NFS share with empty host/network allow-lists (user-reported apply success; reachable to any client that can access TrueNAS).
 - [x] Manually mount the app-data export on Debian and verify that UID 1000 can write.
 - [x] Configure and verify the persistent app-data automount on Debian; `findmnt` reports NFSv4.2.
-- [x] Confirm the updated Docker `RequiresMountsFor` drop-in is installed and loaded, including `/mnt/data/docker-appdata`.
-- [x] Copy `/home/debian/docker/` to `/mnt/data/docker-appdata/` and compare contents with `diff -qr`; no content differences were reported.
+- [x] Confirm the updated `docker.service` `RequiresMountsFor` drop-in is installed and loaded for the NAS app-data mount.
+- [x] Copy the original service-data directory to the NAS app-data export and compare contents with `diff -qr`; no content differences were reported at that time.
 - [x] Update the NAS-side Compose copies with explicit app-data paths; leave Dockge's active stack directory and Jellyfin cache local.
 - [x] Update the tracked Compose copies to use NAS paths for CWA config/ingest, Jellyfin config, qBittorrent config, and Dockge data; keep Dockge's stack directory and Jellyfin cache local.
-- [x] Decommission Docker VM 200 and experimental template 9000; preserve HAOS VM 201 (user-reported apply: 0 added, 0 changed, 2 destroyed).
-- [x] Draft OpenTofu/Cloud-Init VM creation and the repeatable Ansible Docker host playbook.
+- [x] Decommission VM 200 and experimental template 9000; preserve HAOS VM 201 (user-reported apply: 0 added, 0 changed, 2 destroyed).
+- [x] Draft OpenTofu/Cloud-Init VM creation and the repeatable Ansible container-host playbook.
 - [x] Review the VM 200 plan; it showed three additions and no changes or destructions, with no provider deprecation warnings.
 - [x] Attempt the VM 200 apply; the Cloud-Init snippet upload failed because `local` did not allow `snippets` and `/var/lib/vz/snippets` was absent. VM creation was not confirmed.
-- [x] Run a fresh user-controlled OpenTofu plan and apply for the LAN-filtered `docker_ipv4` output; the user reported `<containers-address>`.
+- [x] Run a fresh user-controlled OpenTofu plan and apply for the LAN-filtered guest IP output; the user reported `<containers-address>`.
 - [x] Apply the reviewed storage and VM creation plan; user reported `1 imported, 2 added, 1 changed, 0 destroyed`.
-- [x] Confirm `docker_ipv4` returns the Debian VM's LAN address rather than `127.0.0.1` before running Ansible.
+- [x] Confirm the guest IP output returns the Debian VM's LAN address rather than `127.0.0.1` before running Ansible.
 - [x] Confirm from the PVE UI that VM 200 is running and reports `<containers-address>`.
 - [x] Check guest RAM; Debian reports 5.5 GiB available and no swap.
 - [x] Confirm the pinned `ansible.posix` collection is available (user-reported installation).
-- [x] Run Ansible once; NFS entries and the Docker Apt repository were configured, then the playbook stopped because the Docker systemd drop-in directory did not exist.
+- [x] Run Ansible once; NFS entries and the Docker Apt repository were configured, then the playbook stopped because the service drop-in directory did not exist.
 - [x] Rerun the corrected Ansible playbook; user reports it completed successfully.
 - [x] Verify app-data ownership and mode (`1000:1000`, `770`) on the new VM.
 - [x] Diagnose why `/dev/dri` is absent: Intel PCI device `8086:46d4` is visible in the guest, but the running cloud kernel has no `i915` module.
@@ -83,7 +83,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Add approved backup datasets, NFS access lists, and snapshot schedules to TrueNAS IaC after Stage 2 decisions are complete.
 - [x] Create the Proxmox API user and token outside Git; keep the token secret out of this repository.
 - [x] Initialize `proxmox/tofu/` and confirm `tofu validate` succeeds.
-- [x] Reconcile the Docker VM's existing PCI ROM and startup settings in HCL; review the follow-up plan and confirm its only updates are provider-only guest-agent IP lookup settings.
+- [x] Reconcile VM 200's existing PCI ROM and startup settings in HCL; review the follow-up plan and confirm its only updates are provider-only guest-agent IP lookup settings.
 - [x] Apply the reviewed Proxmox plan to import VMs 200/201 and template 9000; no Proxmox VM configuration changes were in the reviewed diff.
 - [x] Run a fresh Proxmox `tofu plan`; it reported no changes.
 - [ ] Make a secure backup of `proxmox/tofu/terraform.tfstate` outside this checkout; keep the state file and any copies out of Git.
@@ -94,8 +94,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 ## Stage 5: Add naming, routing, and management services
 
-- [ ] Decide whether the router can provide DNS overrides; if not, plan Technitium with a fallback resolver that remains available during Docker VM outages.
-- [ ] Deploy Technitium and add stable local DNS records for the PVE host, TrueNAS, Docker VM, HAOS, and selected services.
+- [ ] Decide whether the router can provide DNS overrides; if not, plan Technitium with a fallback resolver that remains available during container-host outages.
+- [ ] Deploy Technitium and add stable local DNS records for the PVE host, TrueNAS, Debian VM, HAOS, and selected services.
 - [ ] Choose and deploy a local reverse proxy for HTTPS host routing; keep PVE/TrueNAS admin endpoints LAN-only and validate service clients before restricting direct ports.
 - [ ] Add TrueCommand as a non-critical management dashboard after backups are configured; back up its persistent data and keep TrueNAS-native alerts enabled.
 - [ ] Decide between Pocket ID (OIDC/passkeys) and a broader IdP such as Authentik if SAML/LDAP are required; test backup and break-glass access before connecting important services.
@@ -104,5 +104,14 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 - [ ] Choose a CI/CD or GitOps deployment path for the Debian VM and document how secrets reach services without entering Git.
 - [ ] Keep Dockge in place until the replacement path is tested and recovery steps are documented.
-- [ ] Migrate the live stacks from `/home/debian/docker` to the selected Git-driven workflow in a planned change; verify mounts and app data before and after.
+- [ ] Back up the local TrueNAS OpenTofu state outside the repository before changing managed storage.
+- [ ] Confirm the local OpenTofu state tracks `data/containers`, its UID/GID 1000 permissions, and its NFS share; review a user-run plan for unexpected changes.
+- [x] Verify the `data/containers` export is mounted on Debian at `/mnt/data/containers`, with the expected owner and mode.
+- [x] Move the five app-data directories to the new export; a read-only comparison found them only in the destination, and no containers were running.
+- [x] Unmount the empty legacy export from Debian and remove its obsolete fstab entry; verify the new export and container-host mount dependencies remain active.
+- [x] Remove the empty legacy dataset and NFS share through the user-run TrueNAS OpenTofu apply; read-only check confirmed the dataset is absent.
+- [ ] Verify the new paths and data before restoring Compose services.
+- [ ] Migrate live stack definitions to the Git-driven workflow using `containers/` in a planned change; verify mounts and app data before and after.
+- [x] Set the next Proxmox VM build name and Cloud-Init hostname to `containers`; the user will recreate the VM and run OpenTofu.
+- [x] Rename the OpenTofu VM resource to `containers` with a `moved` block, then remove VM 200's destroy guard so its explicitly planned replacement can proceed after the user reviews the plan.
 - [ ] Add future services (for example Pocket ID) with documented dependencies, persistent-data paths, secrets, and backup requirements.

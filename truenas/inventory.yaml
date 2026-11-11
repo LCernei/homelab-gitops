@@ -17,10 +17,10 @@ datasets:
   - name: data/media/documents
     mountpoint: /mnt/data/media/documents
     used: 96K
-  - name: data/docker-appdata
-    mountpoint: /mnt/data/docker-appdata
-    used: unknown
-    permissions: uid 1000, gid 1000, mode 770 (verified after OpenTofu apply)
+  - name: data/containers
+    mountpoint: /mnt/data/containers
+    used: 212M
+    permissions: uid 1000, gid 1000, mode 770 (observed on Debian NFS mount)
   - name: data/users/lc
     mountpoint: /mnt/data/users/lc
     used: 136K
@@ -34,15 +34,15 @@ nfs_shares:
   - path: /mnt/data/media/documents
     enabled: true
     host_or_network_allowlist: []
-  - path: /mnt/data/docker-appdata
+  - path: /mnt/data/containers
     enabled: true
     host_or_network_allowlist: []
     read_only: false
-    status: user-reported-created-with-OpenTofu
+    status: observed-mounted-from-Debian
 planned_nfs_shares: []
 snapshots:
   data_datasets_observed: 0
 planned_backup_datasets:
   - data/backups/homeassistant
-  - data/backups/docker-appdata
+  - data/backups/containers
   - data/backups/proxmox # optional, after measuring a VM backup

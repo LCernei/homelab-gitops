@@ -1,20 +1,21 @@
-# Follow Debian's rolling latest Trixie GenericCloud image for new VM builds.
+# Follow Debian's rolling latest Trixie generic cloud image for new VM builds.
+# The generic flavor includes the standard kernel, with broad hardware-driver support.
 # The Import content type must be enabled on PVE's `local` datastore.
 locals {
-  docker_lan_cidr = "<lan-cidr>"
+  containers_lan_cidr = "<lan-cidr>"
 }
 
 resource "proxmox_download_file" "debian13_cloud_image" {
   content_type = "import"
   datastore_id = "local"
   node_name    = var.proxmox_node_name
-  file_name    = "debian-13-genericcloud-amd64.qcow2"
-  url          = "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2"
+  file_name    = "debian-13-generic-amd64.qcow2"
+  url          = "https://ftp5.gwdg.de/pub/linux/debian/debian-cloud-image/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
   overwrite    = true
 }
 
 # The snippet content type must be enabled on PVE's `local` datastore.
-resource "proxmox_virtual_environment_file" "docker_cloud_init" {
+resource "proxmox_virtual_environment_file" "containers_cloud_init" {
   content_type = "snippets"
   datastore_id = "local"
   node_name    = var.proxmox_node_name
@@ -29,12 +30,12 @@ resource "proxmox_virtual_environment_file" "docker_cloud_init" {
   }
 }
 
-resource "proxmox_virtual_environment_vm" "docker" {
-  name        = "docker"
-  description = "Debian 13 Docker host, provisioned with OpenTofu and Cloud-Init."
+resource "proxmox_virtual_environment_vm" "containers" {
+  name        = "containers"
+  description = "Debian 13 container services host, provisioned with OpenTofu and Cloud-Init."
   node_name   = var.proxmox_node_name
   vm_id       = 200
-  tags        = ["docker", "cloud-init"]
+  tags        = ["containers", "cloud-init"]
   on_boot     = true
   started     = true
 
@@ -47,7 +48,7 @@ resource "proxmox_virtual_environment_vm" "docker" {
 
     wait_for_ip {
       ipv4  = true
-      cidrs = [local.docker_lan_cidr]
+      cidrs = [local.containers_lan_cidr]
     }
   }
 
@@ -79,7 +80,7 @@ resource "proxmox_virtual_environment_vm" "docker" {
   initialization {
     datastore_id      = "local-lvm"
     interface         = "ide2"
-    user_data_file_id = proxmox_virtual_environment_file.docker_cloud_init.id
+    user_data_file_id = proxmox_virtual_environment_file.containers_cloud_init.id
 
     ip_config {
       ipv4 {
@@ -100,15 +101,12 @@ resource "proxmox_virtual_environment_vm" "docker" {
     rombar  = true
   }
 
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
-output "docker_ipv4" {
-  description = "Debian guest-agent IPv4 address in the LAN CIDR, for Ansible targeting."
+output "containers_ipv4" {
+  description = "Containers VM guest-agent IPv4 address in the LAN CIDR, for Ansible targeting."
   value = try(one([
-    for address in flatten(proxmox_virtual_environment_vm.docker.ipv4_addresses) : address
-    if cidrcontains(local.docker_lan_cidr, address)
+    for address in flatten(proxmox_virtual_environment_vm.containers.ipv4_addresses) : address
+    if cidrcontains(local.containers_lan_cidr, address)
   ]), null)
 }

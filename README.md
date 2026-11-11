@@ -1,13 +1,13 @@
 # homelab-gitops
 
-Recovery and service definitions for the homelab. The repository is the intended source for tracked configuration, but the Docker Compose files are currently reference copies and are not deployed from this checkout. PVE VM definitions and automated backup configuration are planned next.
+Recovery and service definitions for the homelab. The repository is the intended source for tracked configuration, but the Compose files are currently reference copies and are not deployed from this checkout. PVE VM definitions and automated backup configuration are planned next.
 
 Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the homelab inventory](docs/inventory.md).
 
 ## Layout
 
-- `stacks/` — Compose definitions for the selected services.
-- `systemd/` — host unit overrides used to guard Docker startup on NFS mounts.
+- `containers/` — Compose definitions for the selected services.
+- `ansible/` — Debian host configuration, including the generated systemd dependency that guards container startup on NFS mounts.
 - `docs/` — recovery notes, backup design, and outstanding tasks.
 - `AGENTS.md` — repository-specific instructions and safe validation guidance for coding agents.
 - `docs/inventory.md` — current hosts, services, storage dependencies, and source-of-truth status.

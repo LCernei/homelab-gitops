@@ -11,7 +11,7 @@ flowchart TB
         router[Router DHCP reservations<br/>fallback resolver]
         dns[Technitium DNS<br/>friendly local names]
         proxy[Local reverse proxy<br/>HTTPS and host routing]
-        docker[Debian Docker VM]
+        containers[Debian containers VM]
         apps[Jellyfin · CWA · qBittorrent<br/>Dockge during transition<br/>future Pocket ID / TrueCommand]
         ha[Home Assistant OS VM]
         pve[Proxmox VE]
@@ -21,20 +21,20 @@ flowchart TB
         clients -->|DNS queries| dns
         clients --> proxy
         proxy --> apps
-        pve --> docker
+        pve --> containers
         pve --> ha
-        docker <--> nas
+        containers <--> nas
         ha -. planned backups .-> nas
     end
 
     remote[Remote devices] --> pangolin[Pangolin remote access]
-    pangolin --> newt[Newt connector on Docker VM]
+    pangolin --> newt[Newt connector on containers VM]
     newt --> apps
 ```
 
 Technitium provides names; it does not route HTTP traffic. The reverse proxy routes web requests to services and can provide one HTTPS entry point. DHCP reservations keep the host addresses stable underneath DNS. Use `home.arpa` for a home-only DNS zone, or a subdomain of a domain you control with split DNS. Avoid using `.local` as a manually configured unicast DNS zone.
 
-Keep the router or another independent resolver available while Technitium is hosted on the Docker VM. Otherwise a Docker VM restart or failure can remove DNS for the host and services needed to recover it. Your Docker daemon also waits for the NAS mounts, so a NAS outage currently prevents all Docker containers—including Technitium—from starting. For stronger availability, put Technitium in a small PVE LXC that does not depend on NFS, or leave the router as a working DNS fallback. If hosted in the Docker VM, configure the router and clients with a fallback that remains reachable.
+Keep the router or another independent resolver available while Technitium is hosted on the containers VM. Otherwise a VM restart or failure can remove DNS for the host and services needed to recover it. The Docker daemon waits for the NAS mounts, so a NAS outage currently prevents all containers—including Technitium—from starting. For stronger availability, put Technitium in a small PVE LXC that does not depend on NFS, or leave the router as a working DNS fallback. If hosted in this VM, configure the router and clients with a fallback that remains reachable.
 
 Pangolin and Newt already provide the remote-access path for selected services. Add local DNS and a local reverse proxy for convenient in-home names; do not expose PVE or TrueNAS administration to the public internet. The local proxy can be Caddy for a simple file-based setup or Traefik for Docker-label-driven routing. Keep services' direct ports restricted once the proxy paths are verified.
 
@@ -42,15 +42,15 @@ Pangolin and Newt already provide the remote-access path for selected services. 
 
 - **Pocket ID** is a candidate for passkey-based OIDC sign-in. It is not a SAML provider. If SAML or LDAP is a firm requirement, evaluate a broader identity provider such as Authentik before deploying one.
 - **OIDC is not a universal front-door lock.** Prefer an application's native OIDC integration. Use an authentication proxy only for apps that need it, and preserve necessary mobile, API, webhook, and local recovery flows.
-- **TrueCommand** is for TrueNAS monitoring and administration. Keep TrueNAS alerts enabled independently. Docker currently waits for NAS mounts before starting, so TrueCommand hosted on this Docker VM would also be unavailable while those mounts are down. Treat it as a convenience dashboard unless it runs on a separate failure domain.
+- **TrueCommand** is for TrueNAS monitoring and administration. Keep TrueNAS alerts enabled independently. The Docker service currently waits for NAS mounts before starting, so TrueCommand hosted on the containers VM would also be unavailable while those mounts are down. Treat it as a convenience dashboard unless it runs on a separate failure domain.
 - **OpenTofu** describes Proxmox and TrueNAS resources. Keep its state safe and reconcile manual UI changes back into configuration. Avoid managing the same setting independently in TrueCommand and OpenTofu without a clear ownership rule.
 - **Komodo** is a possible next step for Git-based Compose deployments. Keep Dockge until the Git deployment and recovery paths have been tested.
 
 ## Roadmap stages
 
-1. **Protect data:** configure and restore-test HAOS and Docker app-data backups; add bounded TrueNAS snapshots; decide whether a second copy is needed.
+1. **Protect data:** configure and restore-test HAOS and container app-data backups; add bounded TrueNAS snapshots; decide whether a second copy is needed.
 2. **Adopt Proxmox:** use the import-first config in [`proxmox/tofu`](../proxmox/tofu/README.md), review a read-only plan, then record the existing VMs in local state only after the plan is import-only.
-3. **Build DNS naming:** reserve stable addresses for PVE, TrueNAS, and the Docker VM; deploy Technitium; create local records; keep an independent resolver during the transition.
+3. **Build DNS naming:** reserve stable addresses for PVE, TrueNAS, and the containers VM; deploy Technitium; create local records; keep an independent resolver during the transition.
 4. **Add local HTTPS routing:** deploy a local reverse proxy and route selected services by hostname. Keep admin surfaces LAN-only and check that app clients continue to work.
 5. **Add TrueCommand:** use a pinned compatible release, persistent app data, and a backup for its data directory. Do not use it as the only NAS outage alert.
 6. **Add identity:** choose Pocket ID or Authentik based on required protocols. Back up it first, then integrate one low-risk app and test break-glass recovery.

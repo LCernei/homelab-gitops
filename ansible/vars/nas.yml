@@ -2,11 +2,15 @@ truenas_nfs_server: <nas-address>
 truenas_nfs_options: defaults,_netdev,x-systemd.automount,nofail
 
 truenas_nfs_mounts:
-  - export: /mnt/data/docker-appdata
-    path: /mnt/data/docker-appdata
+  - export: /mnt/data/containers
+    path: /mnt/data/containers
+    container_host_required: true
   - export: /mnt/data/media/movies
     path: /mnt/data/media/movies
+    container_host_required: true
   - export: /mnt/data/media/books
     path: /mnt/data/media/books
+    container_host_required: true
   - export: /mnt/data/media/documents
     path: /mnt/data/media/documents
+    container_host_required: true

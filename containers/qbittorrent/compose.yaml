@@ -10,7 +10,7 @@ services:
       - 6881:6881/udp # Torrent peer traffic (UDP)
     volumes:
       # Persistent qBittorrent configuration on TrueNAS
-      - /mnt/data/docker-appdata/qbittorrent/config:/config
+      - /mnt/data/containers/qbittorrent/config:/config
       # Your TrueNAS NFS mount mapped as Read/Write (:rw is the default)
       # This points to the parent media directory so it can write directly to your downloads/movies paths
       - /mnt/data/media:/downloads

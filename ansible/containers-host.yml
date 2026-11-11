@@ -1,5 +1,5 @@
 ---
-- name: Configure the Debian Docker host
+- name: Configure the Debian containers host
   hosts: all
   become: true
   vars_files:
@@ -7,7 +7,7 @@
   vars:
     ansible_user: debian
     ansible_python_interpreter: /usr/bin/python3
-    docker_packages:
+    container_host_packages:
       - docker-ce
       - docker-ce-cli
       - containerd.io
@@ -15,7 +15,7 @@
       - docker-compose-plugin
 
   tasks:
-    - name: Install prerequisites for Docker and NFS
+    - name: Install container runtime and NFS prerequisites
       ansible.builtin.apt:
         name:
           - ca-certificates
@@ -59,7 +59,7 @@
         opts: "{{ truenas_nfs_options }}"
         dump: '0'
         passno: '0'
-        state: present
+        state: mounted
       loop: "{{ truenas_nfs_mounts }}"
 
     - name: Ensure Apt keyring directory exists
@@ -70,7 +70,7 @@
         group: root
         mode: '0755'
 
-    - name: Install Docker's signing key
+    - name: Install the container runtime signing key
       ansible.builtin.get_url:
         url: https://download.docker.com/linux/debian/gpg
         dest: /etc/apt/keyrings/docker.asc
@@ -78,7 +78,7 @@
         group: root
         mode: '0644'
 
-    - name: Configure Docker's Debian Apt repository
+    - name: Configure the container runtime Apt repository
       ansible.builtin.deb822_repository:
         name: docker
         types: deb
@@ -91,7 +91,7 @@
         signed_by: /etc/apt/keyrings/docker.asc
         state: present
 
-    - name: Ensure Docker service drop-in directory exists
+    - name: Ensure the container service drop-in directory exists
       ansible.builtin.file:
         path: /etc/systemd/system/docker.service.d
         state: directory
@@ -99,24 +99,24 @@
         group: root
         mode: '0755'
 
-    - name: Generate Docker mount dependency from the NAS mount variables
+    - name: Generate the NAS mount dependency from the mount variables
       ansible.builtin.copy:
         dest: /etc/systemd/system/docker.service.d/10-nas-media.conf
         content: |
           [Unit]
           # Keep Docker stopped if a required TrueNAS mount cannot be established.
-          RequiresMountsFor={{ truenas_nfs_mounts | map(attribute='path') | join(' ') }}
+          RequiresMountsFor={{ truenas_nfs_mounts | selectattr('container_host_required', 'equalto', true) | map(attribute='path') | join(' ') }}
         owner: root
         group: root
         mode: '0644'
 
-    - name: Reload systemd mount and Docker unit definitions
+    - name: Reload systemd mount and service definitions
       ansible.builtin.systemd_service:
         daemon_reload: true
 
-    - name: Install Docker Engine and Compose plugin
+    - name: Install container runtime and Compose plugin
       ansible.builtin.apt:
-        name: "{{ docker_packages }}"
+        name: "{{ container_host_packages }}"
         state: present
         update_cache: true
 
@@ -126,7 +126,7 @@
         groups: docker
         append: true
 
-    - name: Enable and start Docker
+    - name: Enable and start the container runtime
       ansible.builtin.systemd_service:
         name: docker.service
         enabled: true

@@ -9,8 +9,8 @@ services:
       - "7359:7359/udp"
     volumes:
       # Persistent configuration on TrueNAS; regenerable cache stays on the VM
-      - /mnt/data/docker-appdata/jellyfin/config:/config
-      - /home/debian/docker/jellyfin/cache:/cache
+      - /mnt/data/containers/jellyfin/config:/config
+      - /home/debian/containers/jellyfin/cache:/cache
       # Your TrueNAS NFS media mounts mapped into the container
       - /mnt/data/media/movies:/media/movies:ro
     devices:

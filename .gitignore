@@ -11,10 +11,10 @@
 **/.terraform/
 
 # Service state must remain on the Docker VM or NAS, not in Git
-stacks/**/config/
-stacks/**/cache/
-stacks/**/data/
-stacks/**/ingest/
+containers/**/config/
+containers/**/cache/
+containers/**/data/
+containers/**/ingest/
 
 # Never commit a plaintext TrueNAS configuration export
 truenas/*.db

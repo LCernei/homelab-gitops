@@ -21,7 +21,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 - Do not SSH to hosts, run remote commands, apply OpenTofu/Terraform, restart services, or deploy Compose without explicit user authorization for that action. A request to edit repository files alone does not authorize operational changes on the hosts.
 - Before proposing an apply, deployment, or restart, inspect the exact diff or plan and explain the expected impact. For OpenTofu/Terraform, require a reviewed plan; stop if existing resources would be changed, replaced, or destroyed unexpectedly.
-- Treat NAS mount availability as a data-safety requirement. Do not remove or weaken the Docker mount dependency without an explicit, reviewed replacement that prevents writes into bare local mountpoint directories.
+- Treat NAS mount availability as a data-safety requirement. Do not remove or weaken the container host's mount dependency without an explicit, reviewed replacement that prevents writes into bare local mountpoint directories.
 - Keep the existing `prevent_destroy` protections on imported TrueNAS datasets and NFS shares unless the user explicitly requests a lifecycle change.
 - Never put secrets in command output, generated documentation, commit messages, or examples. Avoid printing environment files or secret-bearing state.
 
@@ -29,7 +29,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 Run only the checks needed for the change, and do not apply or deploy as part of validation:
 
-- Compose syntax: `docker compose -f stacks/<service>/compose.yaml config --quiet`. Review interpolation warnings; required secrets may be intentionally supplied only on the VM.
+- Compose syntax: `docker compose -f containers/<service>/compose.yaml config --quiet`. Review interpolation warnings; required secrets may be intentionally supplied only on the VM.
 - OpenTofu formatting: `tofu fmt -check -recursive proxmox/tofu` and `tofu fmt -check -recursive truenas/tofu`.
 - OpenTofu static validation: from the relevant module directory, run `tofu init -backend=false` if providers are available, then `tofu validate`. Initialization may require network access and does not change the remote system.
 - For existing Proxmox or TrueNAS resources, review the plan before applying. Initial adoption should be import-only. Do not treat a clean syntax/validation check as proof that remote settings or backups are correct.
