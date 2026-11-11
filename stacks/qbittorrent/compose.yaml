@@ -9,8 +9,8 @@ services:
       - 6881:6881 # Torrent peer traffic (TCP)
       - 6881:6881/udp # Torrent peer traffic (UDP)
     volumes:
-      # Local VM high-speed storage for torrent resume data and fast state configs
-      - /home/debian/docker/qbittorrent/config:/config
+      # Persistent qBittorrent configuration on TrueNAS
+      - /mnt/data/docker-appdata/qbittorrent/config:/config
       # Your TrueNAS NFS mount mapped as Read/Write (:rw is the default)
       # This points to the parent media directory so it can write directly to your downloads/movies paths
       - /mnt/data/media:/downloads

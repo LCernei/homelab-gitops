@@ -1,8 +1,8 @@
 # Proxmox and Docker recovery
 
-This guide records the currently inspected layout. It is not yet a tested bare-metal recovery procedure; VM backups and data backups still need to be configured.
+This guide records the observed layout and recovery intent. It is not yet a tested bare-metal recovery procedure; VM backups and data backups still need to be configured.
 
-Import-first OpenTofu definitions for the three existing Proxmox guests are in [`proxmox/tofu/`](../proxmox/tofu/README.md). They were initialized and validated locally. The initial live plan found two unintended Docker VM configuration differences; HCL now preserves the observed PCI ROM and startup delay. The reviewed follow-up plan had three imports and three provider-only guest-agent IP lookup updates, with no Proxmox VM configuration changes. It was applied on 2026-11-07; all three guests are now recorded in local state, and a subsequent plan reported no changes. The state needs a secure backup outside this checkout. See the [Proxmox OpenTofu guide](../proxmox/tofu/README.md).
+OpenTofu originally imported VMs 200, 201, and template 9000. On 2026-11-11, the user reported destroying Docker VM 200 and experimental template 9000 (0 added, 0 changed, 2 destroyed), leaving HAOS VM 201 untouched. Later that day, the user reported recreating Docker VM 200 from the tracked OpenTofu definition (1 import, 2 additions, 1 change, 0 destructions). The user then reported `docker_ipv4 = "<containers-address>"`. Docker/NFS host configuration with Ansible is the next step; services have not yet been restored. The state needs a secure backup outside this checkout.
 
 ## PVE host
 
@@ -17,57 +17,46 @@ Import-first OpenTofu definitions for the three existing Proxmox guests are in [
 
 | VM | Current definition | Recovery notes |
 |---|---|---|
-| `200` `docker` | Debian 13, 4 vCPU, 6 GiB RAM, 20 GiB disk, `vmbr0`, cloud-init, iGPU mapping | Recreate from a Debian 13 cloud-init template, configure Docker and NFS mounts, then restore app data and deploy Compose from this repo. |
-| `201` `haos` | Home Assistant OS, 2 vCPU, 2 GiB RAM, 32 GiB disk, OVMF/Q35, EFI disk, serial socket, USB device `1a86:55d4` | Recreate the VM hardware definition, install HAOS, then restore a full Home Assistant backup. |
-| `9000` `debian13-cloudinit-template` | Debian 13 cloud-init template, 2 vCPU, 2 GiB RAM, 3 GiB disk | The template is stored on local PVE storage and must be recreated after a PVE host loss. |
+| `200` `docker` | Recreated 2026-11-11; DHCP `<containers-address>` reported by OpenTofu | Debian 13 cloud-image VM created with OpenTofu and native Proxmox Cloud-Init. Run Ansible to configure NFS and Docker, then restore Compose and application state. |
+| `201` `haos` | Home Assistant OS, 2 vCPU, 2 GiB RAM, 32 GiB disk, OVMF/Q35, EFI disk, serial socket, USB device `1a86:55d4` | Existing VM remains. For disaster recovery, recreate its hardware definition, install HAOS, then restore a full Home Assistant backup. |
+| `9000` `debian13-cloudinit-template` | Destroyed 2026-11-11 | Experimental template; do not rebuild unless a customized golden image later becomes useful. |
 
-### Debian cloud-init template source
+### Debian Docker VM rebuild recipe
 
-VM 9000 is the live template on Proxmox storage `local-lvm` (the PVE host's single NVMe); the imported disk volume was reported as `base-9000-disk-0`. Its imported hardware definition is in [`proxmox/tofu/vms.tf`](../proxmox/tofu/vms.tf). That resource describes the VM shell, but it does **not** contain the Debian operating-system image or enough information to rebuild its disk from scratch. Creating the resource from the current HCL alone would create an empty 3 GiB disk, not a bootable Debian template.
+Recreate VM 200 directly from Debian's rolling Trixie GenericCloud image. The old VM had 4 vCPU, 6 GiB RAM, a 20 GiB disk, `vmbr0`, Cloud-Init, and an iGPU mapping. The new definition uses a 40 GiB root disk and retains the old VM ID and MAC address. The image URL follows `latest`, so future rebuilds may use a newer Debian Trixie image. Use an SSH key published by your GitHub account; keep private keys and API credentials outside Git.
 
-The exact base image URL/file, release or build date, checksum, and template creation procedure were not captured during inspection. Treat those as unknown; do not assume the imported resource makes the template reproducible. Before relying on this template for disaster recovery, record its Debian cloud image source and SHA-256, architecture/format, how it is attached/imported into PVE, and any non-secret package or guest-agent customization. Keep passwords and SSH private keys outside Git; document only the cloud-init mechanism and placeholder-based settings.
+Recommended order:
 
-There is currently no cloud-init script or user-data file in this repository. The `initialization` block in `proxmox/tofu/vms.tf` only describes the Cloud-Init drive attached to VM 9000; it does not provide the rendered user-data. A `qm config 9000 | grep '^cicustom:'` check returned no output, so the VM does not reference a custom Cloud-Init snippet. Its PVE-native Cloud-Init fields and generated user-data have not yet been inspected. On PVE, `qm config 9000` shows native Cloud-Init settings, while `qm cloudinit dump 9000 user` displays the generated user-data. Review output locally because it can contain account details or SSH keys. If a future `cicustom` setting points to a file, that file is on the referenced PVE storage (for example, a `local:snippets/...` reference), not in this Git repo. See Proxmox's [Cloud-Init documentation](https://pve.proxmox.com/pve-docs/pve-admin-guide.pdf).
+1. The VM 200 definition in `proxmox/tofu/docker_vm.tf` was applied on 2026-11-11 (user-reported). It follows Debian Trixie's rolling GenericCloud image, uses DHCP on `vmbr0`, retains the former MAC address, and recreates iGPU passthrough. Cloud-Init sets the hostname, imports GitHub SSH keys for `LCernei`, and installs/enables `qemu-guest-agent`.
+2. The existing PVE `local` storage was imported into OpenTofu, and `snippets` was added while preserving its other content types and local/shared settings. The user's reported apply completed with 1 import, 2 additions, 1 change, and 0 destructions.
+3. OpenTofu's `docker_ipv4` output was corrected to select an address in the LAN CIDR. The user reported the resulting output as `<containers-address>`; use the output rather than hardcoding the address in Ansible inventory.
+4. Run [`ansible/docker-host.yml`](../ansible/docker-host.yml). It installs NFS and Docker prerequisites plus Debian's standard `linux-image-amd64` kernel, sets UID/GID 1000 for `debian`, configures all four NFS automounts, installs the Docker startup guard before Docker Engine, installs Docker and Compose from Docker's official Apt repository, and enables the services. Installing the standard kernel does not reboot automatically. After Ansible completes, boot the standard kernel; do not assume the VM selects it by default.
+5. User-reported verification confirms Docker is active, Compose is v5.7.0, all four NFS mounts are active over NFSv4.2, and app-data is `1000:1000` mode `770`. PCI passthrough is working: guest `lspci` sees Intel device `8086:46d4` at `00:10.0`. The standard Debian kernel `6.12.116+deb13-amd64` is now running; `modinfo i915` succeeds and `/dev/dri` contains `card0`, `card1`, and `renderD128`. The user confirmed `/dev/dri/by-path/pci-0000:00:10.0-card` points to `card1` and the corresponding render link points to `renderD128`; the tracked Jellyfin Compose file maps those Intel device nodes. After restoring Jellyfin, verify hardware access from inside the container. If kernel logs show missing firmware, add the needed firmware package in Ansible. If TrueNAS is unavailable, Docker must fail to start instead of writing into bare local mountpoint directories.
+6. Restore the `debian` account's `/home/debian/docker` stack directory from the tracked Compose files. Restore required app state from `/mnt/data/docker-appdata`; do not copy caches unless useful. The NAS copy was compared before the live stacks switched, so check its freshness before starting services.
+7. Restore Newt secrets from a secure source, not Git. Start and verify services one at a time: CWA/books, qBittorrent/media, Jellyfin/movies and iGPU, then Newt and Dockge. Keep Jellyfin cache local and Dockge's stack YAML directory local.
+8. After services are stable, configure and test backups. Record the outcome and update the inventory; do not treat the old NAS copy as a verified backup until a restore test succeeds.
 
-The user inspected and provided the generated user-data for VM 9000:
-
-```yaml
-#cloud-config
-hostname: debian13-cloudinit-template
-manage_etc_hosts: true
-fqdn: debian13-cloudinit-template
-chpasswd:
-  expire: false
-users:
-  - default
-package_upgrade: true
-```
-
-This sets the hostname/FQDN, keeps `/etc/hosts` managed, retains the image's default user, and asks cloud-init to upgrade packages at first boot. It contains no custom package list, shell commands, or SSH keys. Because `package_upgrade: true` uses whatever package updates are available at boot time, a rebuild may not produce byte-for-byte identical software without also recording/pinning the Debian image and package versions.
-
-The user recalls that the template may have started as a mostly blank Debian image and that setup was done manually. This is not yet verified. The generated Cloud-Init data above does not capture manual changes made inside the template's OS disk, so it is not a complete rebuild recipe.
-
-Once those inputs are known, store the rebuild definition under `proxmox/tofu/` (for example, use the provider's download-file resource for a pinned Debian cloud image, then define the template disk/VM), and keep this recovery section as the human-readable procedure. Packer is optional if you later need a customized golden image; it is unnecessary for simply reproducing an unmodified Debian cloud image.
+The Debian image URL follows `latest`, as requested. The provider checks for upstream size changes and overwrites the cached image file, but the currently running VM disk is not updated; a newly created VM uses the image then available. Ansible installs the Docker package versions available from Docker's stable Apt repository when the playbook runs. This repeats the configuration steps, while package versions can advance over time. Packer is unnecessary for this direct cloud-image rebuild. See Docker's official [Debian installation guide](https://docs.docker.com/engine/install/debian/) for its supported Apt repository.
 
 HAOS VM 201 has a PVE description and tag indicating that a Proxmox Community Script helper was used. The exact script revision and installation options were not captured. The OpenTofu files record the resulting VM hardware; they do not rerun the helper script or install HAOS inside the VM.
 
-## Rebuild order
+## Host and HAOS rebuild order
 
 1. Reinstall PVE and restore the node name, `vmbr0` bridge, management address, and local storage layout.
 2. Recreate iGPU mapping `iGPU` and USB passthrough for HAOS; verify BIOS/IOMMU settings.
-3. Recreate the Debian 13 cloud-init template and VM 200, then install Docker and restore its NFS mount configuration.
-4. Recreate HAOS VM 201, install HAOS, and restore the latest full Home Assistant backup. The backup does not recreate PVE-level USB passthrough or VM hardware settings.
-5. Restore required Docker app data to `/home/debian/docker/`, check that all required NFS mounts are active, and deploy the Compose definitions in `stacks/`.
-6. Verify Home Assistant, Jellyfin, Calibre-Web Automated, qBittorrent, Newt, and Dockge.
+3. Recreate HAOS VM 201, install HAOS, and restore the latest full Home Assistant backup. The backup does not recreate PVE-level USB passthrough or VM hardware settings.
+4. Recreate Docker VM 200 following the Debian rebuild recipe above.
+5. Verify Home Assistant and each restored Docker service, then test the backup and recovery path.
 
 ## Docker startup guard
 
-`systemd/docker.service.d/10-nas-media.conf` requires all three TrueNAS media mounts before Docker starts. The Debian VM already has `x-systemd.automount` entries for movies, books, and documents. The drop-in has been installed and systemd reloaded; Docker was not restarted during setup. A planned restart is still needed to validate the dependency. If TrueNAS is unavailable at startup, Docker and all containers—including Dockge—remain down until the mounts can be established.
+Ansible generates `/etc/systemd/system/docker.service.d/10-nas-media.conf` from `truenas_nfs_mounts` in `ansible/vars/nas.yml`, so the Docker dependency tracks the same mountpoint list Ansible writes to `/etc/fstab`. This guard was installed on the former Debian VM; Ansible will recreate it before Docker packages are installed on the replacement. The app-data mount had negotiated NFSv4.2 and passed a UID 1000 write test. If TrueNAS is unavailable, Docker and all containers—including Dockge—should remain down until mounts are established.
 
 ## Current service data paths
 
 - TrueNAS NFS: movies at `/mnt/data/media/movies`, books at `/mnt/data/media/books`, and documents at `/mnt/data/media/documents`.
-- Docker app state: `/home/debian/docker/<service>/` on the Debian VM.
+- TrueNAS NFS app-data export: `/mnt/data/docker-appdata` (systemd automount active; manual UID 1000 write test passed; Docker dependency verified on Debian).
+- Docker app state was copied from `/home/debian/docker/` to `/mnt/data/docker-appdata/`; `diff -qr` reported no content differences before the NAS-side Compose copies were updated. The old live stacks did not switch their bind mounts before the VM was destroyed, so this NAS tree must be checked for freshness and restored selectively. The tracked and NAS-side Compose copies target `/mnt/data/docker-appdata/<service>/` for CWA config/ingest, Jellyfin config, qBittorrent config, and Dockge data; keep Jellyfin cache and Dockge's stack YAML directory local.
 - Compose source in Git: `stacks/<service>/compose.yaml`.
 
-The tracked Compose files preserve the existing app-state paths. Keep app data out of Git.
+The tracked Compose files point selected app-state bind mounts at the NAS target paths. Keep app data out of Git.

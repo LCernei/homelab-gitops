@@ -9,8 +9,8 @@ services:
       - 5001:5001
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /home/debian/docker/dockge/data:/app/data
-        
+      - /mnt/data/docker-appdata/dockge/data:/app/data
+
       # If you want to use private registries, you need to share the auth file with Dockge:
       # - /root/.docker/:/root/.docker
 
@@ -19,10 +19,10 @@ services:
       # ⚠️ If you did it wrong, your data could end up be written into a wrong path.
       # ✔️ CORRECT EXAMPLE: - /my-stacks:/my-stacks (Both paths match)
       # ❌ WRONG EXAMPLE: - /docker:/my-stacks (Both paths do not match)
-      - /home/debian/docker:/home/debian/docker
+      - /mnt/data/docker-appdata:/mnt/data/docker-appdata
     environment:
       # Tell Dockge where your stacks directory is
-      - DOCKGE_STACKS_DIR=/home/debian/docker
+      - DOCKGE_STACKS_DIR=/mnt/data/docker-appdata
       # Both PUID and PGID must be set for it to do anything
       - PUID=1000 # Set the stack file/dir ownership to this user
       - PGID=1000 # Set the stack file/dir ownership to this group

@@ -8,14 +8,14 @@ services:
       - "8096:8096/tcp"
       - "7359:7359/udp"
     volumes:
-      # Local VM high-speed storage for configuration and caches
-      - /home/debian/docker/jellyfin/config:/config
+      # Persistent configuration on TrueNAS; regenerable cache stays on the VM
+      - /mnt/data/docker-appdata/jellyfin/config:/config
       - /home/debian/docker/jellyfin/cache:/cache
       # Your TrueNAS NFS media mounts mapped into the container
       - /mnt/data/media/movies:/media/movies:ro
     devices:
-      # This explicitly maps your Intel N150 iGPU into the container
-      - /dev/dri/card0:/dev/dri/card0
+      # The Intel iGPU is PCI 00:10.0, exposed by this guest as card1.
+      - /dev/dri/card1:/dev/dri/card1
       - /dev/dri/renderD128:/dev/dri/renderD128
     group_add:
       # Grants Jellyfin permission to use the video/render hardware groups

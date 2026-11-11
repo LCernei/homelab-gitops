@@ -14,11 +14,11 @@ This list reflects the state last inspected. “Configured” means a change was
 - [x] Add repository guidance and a current-state inventory for people and automation.
 - [x] Record observed Proxmox and TrueNAS hardware in `docs/hardware.md`.
 - [x] Document the planned DNS, reverse-proxy, identity, TrueCommand, and GitOps architecture.
-- [x] Add import-first OpenTofu definitions for the existing Proxmox VMs and Debian template.
+- [x] Add import-first OpenTofu definitions for the existing Proxmox guests (historical: Docker VM and template were later decommissioned).
 
 ## Stage 1: Verify the existing storage guard
 
-- [ ] During a planned maintenance window, confirm the Debian VM's books and documents automounts work.
+- [x] After rebuilding Debian VM 200, confirm all four NAS automounts (movies, books, documents, app-data) work over NFSv4.2.
 - [ ] During that window, validate the Docker startup dependency with a planned Docker restart; confirm expected service behavior and check logs.
 - [ ] Update `docs/recovery.md` with the observed result and any required repair steps.
 - [x] Record the TrueNAS DIMM manufacturer and part number from the privileged SMBIOS query in `docs/hardware.md`.
@@ -48,8 +48,38 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 ## Stage 4: Adopt infrastructure into IaC
 
-- [ ] Create a scoped TrueNAS API key outside Git and review an import-only OpenTofu plan for the existing media datasets and NFS shares.
-- [ ] Import existing TrueNAS resources only after confirming the plan has no unexpected remote changes; securely back up the resulting state.
+- [x] Create a scoped TrueNAS API key outside Git and review an import-only OpenTofu plan for the existing media datasets and NFS shares.
+- [x] Import the four existing media datasets and three NFS shares; the reviewed apply reported 7 imported, 0 added, 0 changed, 0 destroyed.
+- [ ] Securely back up the resulting TrueNAS OpenTofu state outside this checkout.
+- [x] Declare and create `data/docker-appdata` as a separate protected TrueNAS OpenTofu resource after reviewing a one-addition plan.
+- [x] Declare UID/GID 1000 and mode `770` for the app-data dataset mountpoint using the TrueNAS filesystem-permissions resource.
+- [x] Review and apply the permissions plan.
+- [x] Verify the effective app-data dataset owner/group/mode on TrueNAS after the successful OpenTofu apply (`1000:1000`, `770`).
+- [x] Create the read/write app-data NFS share with empty host/network allow-lists (user-reported apply success; reachable to any client that can access TrueNAS).
+- [x] Manually mount the app-data export on Debian and verify that UID 1000 can write.
+- [x] Configure and verify the persistent app-data automount on Debian; `findmnt` reports NFSv4.2.
+- [x] Confirm the updated Docker `RequiresMountsFor` drop-in is installed and loaded, including `/mnt/data/docker-appdata`.
+- [x] Copy `/home/debian/docker/` to `/mnt/data/docker-appdata/` and compare contents with `diff -qr`; no content differences were reported.
+- [x] Update the NAS-side Compose copies with explicit app-data paths; leave Dockge's active stack directory and Jellyfin cache local.
+- [x] Update the tracked Compose copies to use NAS paths for CWA config/ingest, Jellyfin config, qBittorrent config, and Dockge data; keep Dockge's stack directory and Jellyfin cache local.
+- [x] Decommission Docker VM 200 and experimental template 9000; preserve HAOS VM 201 (user-reported apply: 0 added, 0 changed, 2 destroyed).
+- [x] Draft OpenTofu/Cloud-Init VM creation and the repeatable Ansible Docker host playbook.
+- [x] Review the VM 200 plan; it showed three additions and no changes or destructions, with no provider deprecation warnings.
+- [x] Attempt the VM 200 apply; the Cloud-Init snippet upload failed because `local` did not allow `snippets` and `/var/lib/vz/snippets` was absent. VM creation was not confirmed.
+- [x] Run a fresh user-controlled OpenTofu plan and apply for the LAN-filtered `docker_ipv4` output; the user reported `<containers-address>`.
+- [x] Apply the reviewed storage and VM creation plan; user reported `1 imported, 2 added, 1 changed, 0 destroyed`.
+- [x] Confirm `docker_ipv4` returns the Debian VM's LAN address rather than `127.0.0.1` before running Ansible.
+- [x] Confirm from the PVE UI that VM 200 is running and reports `<containers-address>`.
+- [x] Check guest RAM; Debian reports 5.5 GiB available and no swap.
+- [x] Confirm the pinned `ansible.posix` collection is available (user-reported installation).
+- [x] Run Ansible once; NFS entries and the Docker Apt repository were configured, then the playbook stopped because the Docker systemd drop-in directory did not exist.
+- [x] Rerun the corrected Ansible playbook; user reports it completed successfully.
+- [x] Verify app-data ownership and mode (`1000:1000`, `770`) on the new VM.
+- [x] Diagnose why `/dev/dri` is absent: Intel PCI device `8086:46d4` is visible in the guest, but the running cloud kernel has no `i915` module.
+- [x] Add Debian's standard `linux-image-amd64` kernel to the Ansible host configuration as the repeatable fix for the missing cloud-kernel module.
+- [x] Boot Debian VM 200 into the standard kernel; verify `i915` loads and `/dev/dri` contains card and render devices.
+- [ ] After restoring Jellyfin, verify the container can access `/dev/dri/card0` and `/dev/dri/renderD128` and confirm hardware transcoding works.
+- [ ] Restore Compose files from Git and required app state from TrueNAS; verify services individually. Confirm NAS app-data is current before relying on it, since the recorded copy was compared before the old stacks switched to NAS paths.
 - [ ] Add approved backup datasets, NFS access lists, and snapshot schedules to TrueNAS IaC after Stage 2 decisions are complete.
 - [x] Create the Proxmox API user and token outside Git; keep the token secret out of this repository.
 - [x] Initialize `proxmox/tofu/` and confirm `tofu validate` succeeds.
@@ -59,7 +89,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Make a secure backup of `proxmox/tofu/terraform.tfstate` outside this checkout; keep the state file and any copies out of Git.
 - [ ] Extend PVE IaC to approved host/network/storage settings without changing the current VM disks or the iGPU/USB mappings unintentionally.
 - [x] Inspect VM 9000's generated Cloud-Init user-data; no `cicustom` snippet reference was found, and the non-secret defaults are recorded in `docs/recovery.md`.
-- [ ] Capture the Debian base image URL/name, release/build, SHA-256, format/architecture, and template creation steps; add a reproducible template build definition so VM 9000 can be recreated after loss of PVE local storage.
+- [x] Configure the Debian 13 GenericCloud URL to follow Trixie's rolling `latest` image; do not recreate the experimental template unless it proves useful.
 - [ ] Encrypt a TrueNAS configuration export to the confirmed recipient key and store only the encrypted export in GitHub. Keep the private key and any pool recovery key separately.
 
 ## Stage 5: Add naming, routing, and management services

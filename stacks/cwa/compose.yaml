@@ -25,9 +25,9 @@ services:
       # - DISABLE_LIBRARY_AUTOMOUNT=false
     volumes:
       # CW users migrating should stop their existing CW instance, make a copy of the config folder, and bind that here to carry over all of their user settings etc.
-      - /home/debian/docker/cwa/config:/config
+      - /mnt/data/docker-appdata/cwa/config:/config
       # This is an ingest dir, NOT a library one. Anything added here will be automatically added to your library according to the settings you have configured in CWA Settings page. All files placed here are REMOVED AFTER PROCESSING
-      - /home/debian/docker/cwa/ingest:/cwa-book-ingest
+      - /mnt/data/docker-appdata/cwa/ingest:/cwa-book-ingest
       # If you don't have an existing library, CWA will automatically create one at the bind provided here
       - /mnt/data/media/books:/calibre-library
       # If you use calibre plugins, you can bind your plugins folder here to have CWA attempt to add them to it's workflow (WIP) /config/.config/calibre/plugins

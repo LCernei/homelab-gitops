@@ -1,0 +1,140 @@
+---
+- name: Configure the Debian Docker host
+  hosts: all
+  become: true
+  vars_files:
+    - vars/nas.yml
+  vars:
+    ansible_user: debian
+    ansible_python_interpreter: /usr/bin/python3
+    docker_packages:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+
+  tasks:
+    - name: Install prerequisites for Docker and NFS
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - linux-image-amd64
+          - nfs-common
+          - python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure the Debian service account has the NAS UID and GID
+      block:
+        - name: Ensure the debian group uses GID 1000
+          ansible.builtin.group:
+            name: debian
+            gid: 1000
+            state: present
+
+        - name: Ensure the debian account uses UID/GID 1000
+          ansible.builtin.user:
+            name: debian
+            uid: 1000
+            group: debian
+            shell: /bin/bash
+            create_home: true
+            state: present
+
+    - name: Create NFS mountpoint directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+      loop: "{{ truenas_nfs_mounts }}"
+
+    - name: Configure TrueNAS NFS automounts
+      ansible.posix.mount:
+        src: "{{ truenas_nfs_server }}:{{ item.export }}"
+        path: "{{ item.path }}"
+        fstype: nfs
+        opts: "{{ truenas_nfs_options }}"
+        dump: '0'
+        passno: '0'
+        state: present
+      loop: "{{ truenas_nfs_mounts }}"
+
+    - name: Ensure Apt keyring directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install Docker's signing key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/debian/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Configure Docker's Debian Apt repository
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/debian
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components:
+          - stable
+        architectures:
+          - amd64
+        signed_by: /etc/apt/keyrings/docker.asc
+        state: present
+
+    - name: Ensure Docker service drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Generate Docker mount dependency from the NAS mount variables
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/docker.service.d/10-nas-media.conf
+        content: |
+          [Unit]
+          # Keep Docker stopped if a required TrueNAS mount cannot be established.
+          RequiresMountsFor={{ truenas_nfs_mounts | map(attribute='path') | join(' ') }}
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Reload systemd mount and Docker unit definitions
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Install Docker Engine and Compose plugin
+      ansible.builtin.apt:
+        name: "{{ docker_packages }}"
+        state: present
+        update_cache: true
+
+    - name: Add debian to the Docker group
+      ansible.builtin.user:
+        name: debian
+        groups: docker
+        append: true
+
+    - name: Enable and start Docker
+      ansible.builtin.systemd_service:
+        name: docker.service
+        enabled: true
+        state: started
+
+    - name: Ensure the QEMU guest agent is enabled
+      ansible.builtin.systemd_service:
+        name: qemu-guest-agent.service
+        enabled: true
+        state: started
+
