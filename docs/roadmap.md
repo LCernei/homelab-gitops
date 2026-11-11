@@ -12,7 +12,7 @@ flowchart TB
         dns[Technitium DNS<br/>friendly local names]
         proxy[Local reverse proxy<br/>HTTPS and host routing]
         containers[Debian containers VM]
-        apps[Jellyfin · CWA · qBittorrent<br/>Dockge during transition<br/>future Pocket ID / TrueCommand]
+        apps[Jellyfin · CWA · qBittorrent · Newt<br/>future Pocket ID / TrueCommand]
         ha[Home Assistant OS VM]
         pve[Proxmox VE]
         nas[TrueNAS<br/>NFS media and planned backups]
@@ -44,7 +44,7 @@ Pangolin and Newt already provide the remote-access path for selected services. 
 - **OIDC is not a universal front-door lock.** Prefer an application's native OIDC integration. Use an authentication proxy only for apps that need it, and preserve necessary mobile, API, webhook, and local recovery flows.
 - **TrueCommand** is for TrueNAS monitoring and administration. Keep TrueNAS alerts enabled independently. The Docker service currently waits for NAS mounts before starting, so TrueCommand hosted on the containers VM would also be unavailable while those mounts are down. Treat it as a convenience dashboard unless it runs on a separate failure domain.
 - **OpenTofu** describes Proxmox and TrueNAS resources. Keep its state safe and reconcile manual UI changes back into configuration. Avoid managing the same setting independently in TrueCommand and OpenTofu without a clear ownership rule.
-- **Komodo** is a possible next step for Git-based Compose deployments. Keep Dockge until the Git deployment and recovery paths have been tested.
+- **Komodo** is a possible next step for Git-based Compose deployments. Test the Git deployment and recovery paths with a non-critical stack before migrating the live services.
 
 ## Roadmap stages
 
@@ -54,7 +54,7 @@ Pangolin and Newt already provide the remote-access path for selected services. 
 4. **Add local HTTPS routing:** deploy a local reverse proxy and route selected services by hostname. Keep admin surfaces LAN-only and check that app clients continue to work.
 5. **Add TrueCommand:** use a pinned compatible release, persistent app data, and a backup for its data directory. Do not use it as the only NAS outage alert.
 6. **Add identity:** choose Pocket ID or Authentik based on required protocols. Back up it first, then integrate one low-risk app and test break-glass recovery.
-7. **Move to Git deployment:** add Compose validation in GitHub Actions; test Komodo with one non-critical stack; only then migrate the live stacks from Dockge.
+7. **Move to Git deployment:** add Compose validation in GitHub Actions; test Komodo with one non-critical stack; only then migrate the live stacks.
 8. **Expand IaC and recovery:** adopt additional approved PVE/TrueNAS resources, document host-level prerequisites, and test a full rebuild sequence.
 
 ## Git-to-Proxmox workflow

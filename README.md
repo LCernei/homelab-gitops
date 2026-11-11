@@ -15,6 +15,6 @@ Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the h
 - `docs/roadmap.md` — planned DNS, reverse-proxy, identity, TrueCommand, GitOps, and recovery direction.
 - `proxmox/tofu/` — import-first OpenTofu definitions and first-run guide for existing Proxmox VMs.
 
-Compose files are copied from the Debian VM and are not yet deployed from this checkout. Dockge remains in service while the CI/CD workflow is explored. Secrets and service data must stay outside Git.
+Compose files are recovery/reference copies and are not yet deployed from this checkout. The deployment workflow is still being decided. Secrets and service data must stay outside Git.
 
 See [TASKS.md](TASKS.md) for the current work list, [the roadmap](docs/roadmap.md), [the recovery guide](docs/recovery.md), and [the backup plan](docs/backups.md).

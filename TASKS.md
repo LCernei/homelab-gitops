@@ -4,7 +4,7 @@ This list reflects the state last inspected. “Configured” means a change was
 
 ## Completed setup
 
-- [x] Add selected Compose definitions to `containers/` while leaving Dockge in place.
+- [x] Add selected Compose definitions to `containers/`.
 - [x] Remove the retired Grimmory stack from the Debian VM and repository; queue its waiting EPUB in CWA ingest.
 - [x] Configure Docker to require the TrueNAS movies, books, and documents NFS mounts before startup.
 - [x] Record the inspected PVE layout and rebuild sequence in `docs/recovery.md`.
@@ -27,7 +27,7 @@ This list reflects the state last inspected. “Configured” means a change was
 
 These decisions are prerequisites for creating backup targets and defining them in IaC.
 
-- [ ] Confirm which container app-state paths are required for recovery, including CWA config/ingest, Jellyfin config, qBittorrent config, Newt secrets, and Dockge state.
+- [ ] Confirm which container app-state paths are required for recovery, including CWA config/ingest, Jellyfin config, qBittorrent config, and Newt secrets.
 - [ ] Decide whether media snapshots are sufficient for the books and downloaded media, or whether any data needs a separate backup copy.
 - [ ] Confirm stable client IPs and access rules for HAOS, the Debian VM, and PVE before creating restricted NFS backup shares.
 - [ ] Choose snapshot and backup retention limits that fit the NAS's available capacity.
@@ -60,8 +60,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Configure and verify the persistent app-data automount on Debian; `findmnt` reports NFSv4.2.
 - [x] Confirm the updated `docker.service` `RequiresMountsFor` drop-in is installed and loaded for the NAS app-data mount.
 - [x] Copy the original service-data directory to the NAS app-data export and compare contents with `diff -qr`; no content differences were reported at that time.
-- [x] Update the NAS-side Compose copies with explicit app-data paths; leave Dockge's active stack directory and Jellyfin cache local.
-- [x] Update the tracked Compose copies to use NAS paths for CWA config/ingest, Jellyfin config, qBittorrent config, and Dockge data; keep Dockge's stack directory and Jellyfin cache local.
+- [x] Update the NAS-side Compose copies with explicit app-data paths and leave Jellyfin cache local.
+- [x] Update tracked Compose copies to use NAS paths for persistent app data and keep Jellyfin cache local.
 - [x] Decommission VM 200 and experimental template 9000; preserve HAOS VM 201 (user-reported apply: 0 added, 0 changed, 2 destroyed).
 - [x] Draft OpenTofu/Cloud-Init VM creation and the repeatable Ansible container-host playbook.
 - [x] Review the VM 200 plan; it showed three additions and no changes or destructions, with no provider deprecation warnings.
@@ -103,7 +103,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 ## Stage 6: Move service deployment toward GitOps
 
 - [ ] Choose a CI/CD or GitOps deployment path for the Debian VM and document how secrets reach services without entering Git.
-- [ ] Keep Dockge in place until the replacement path is tested and recovery steps are documented.
+- [x] Retain Dockge's Compose reference definition for now; no live service changes were made.
 - [ ] Back up the local TrueNAS OpenTofu state outside the repository before changing managed storage.
 - [ ] Confirm the local OpenTofu state tracks `data/containers`, its UID/GID 1000 permissions, and its NFS share; review a user-run plan for unexpected changes.
 - [x] Verify the `data/containers` export is mounted on Debian at `/mnt/data/containers`, with the expected owner and mode.
@@ -112,6 +112,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Remove the empty legacy dataset and NFS share through the user-run TrueNAS OpenTofu apply; read-only check confirmed the dataset is absent.
 - [ ] Verify the new paths and data before restoring Compose services.
 - [ ] Migrate live stack definitions to the Git-driven workflow using `containers/` in a planned change; verify mounts and app data before and after.
+- [x] Add dynamic Ansible Vault delivery for Compose folders with `.env.example` files; actual encrypted values and Vault password still need to be provisioned and backed up securely.
+- [x] Split Ansible host management and Compose app configuration into separate playbooks; the app playbook prepares secrets but does not deploy stacks.
 - [x] Set the next Proxmox VM build name and Cloud-Init hostname to `containers`; the user will recreate the VM and run OpenTofu.
 - [x] Rename the OpenTofu VM resource to `containers` with a `moved` block, then remove VM 200's destroy guard so its explicitly planned replacement can proceed after the user reviews the plan.
 - [ ] Add future services (for example Pocket ID) with documented dependencies, persistent-data paths, secrets, and backup requirements.

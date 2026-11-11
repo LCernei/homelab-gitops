@@ -2,6 +2,8 @@
 **/.env
 **/.env.*
 !**/.env.example
+# Ansible Vault ciphertext contains recoverable credentials; keep it out of Git.
+ansible/vault/*.yml
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -10,11 +12,12 @@
 *.tfplan
 **/.terraform/
 
-# Service state must remain on the Docker VM or NAS, not in Git
-containers/**/config/
-containers/**/cache/
-containers/**/data/
-containers/**/ingest/
+# Under containers/, track only each first-level service's Compose file and env example.
+/containers/*
+!/containers/*/
+/containers/*/*
+!/containers/*/compose.yaml
+!/containers/*/.env.example
 
 # Never commit a plaintext TrueNAS configuration export
 truenas/*.db

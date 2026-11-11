@@ -20,6 +20,7 @@
         name:
           - ca-certificates
           - curl
+          - git
           - gnupg
           - linux-image-amd64
           - nfs-common
@@ -137,4 +138,3 @@
         name: qemu-guest-agent.service
         enabled: true
         state: started
-

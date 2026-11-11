@@ -10,7 +10,9 @@ services:
     volumes:
       # Persistent configuration on TrueNAS; regenerable cache stays on the VM
       - /mnt/data/containers/jellyfin/config:/config
-      - /home/debian/containers/jellyfin/cache:/cache
+      - ./cache:/cache
+      # Keep regenerable Trickplay previews separate from the config directory.
+      - ./trickplay:/config/data/trickplay
       # Your TrueNAS NFS media mounts mapped into the container
       - /mnt/data/media/movies:/media/movies:ro
     devices:

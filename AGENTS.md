@@ -11,7 +11,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 ## Repository rules
 
-- Treat this repository as the intended source for tracked configuration, but note that the Compose files are currently reference copies. They are not yet deployed from this checkout; Dockge still manages the live stacks on the Debian VM.
+- Treat this repository as the intended source for tracked configuration, but note that the Compose files are currently reference copies. They are not yet deployed from this checkout.
 - Preserve the existing service names, bind-mount paths, ports, network names, and device mappings unless the task explicitly changes them.
 - Keep credentials, tokens, private keys, Home Assistant emergency keys, TrueNAS exports, application state, and OpenTofu state out of Git. Only commit examples with placeholder values.
 - Do not infer that a planned item is already configured. Use `TASKS.md` and the inventory's status labels to distinguish observed, configured, planned, and unverified state.
