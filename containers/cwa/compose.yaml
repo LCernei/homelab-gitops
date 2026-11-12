@@ -1,8 +1,19 @@
 name: cwa
 services:
+  init-permissions:
+    image: alpine:latest
+    command: ["sh", "-c", "chown -R 1000:1000 /config /cwa-book-ingest"]
+    network_mode: none
+    volumes:
+      - ./config:/config
+      - ./ingest:/cwa-book-ingest
+
   calibre-web-automated:
     image: crocodilestick/calibre-web-automated:latest
     container_name: calibre-web-automated
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
     environment:
       - PUID=1000
       - PGID=1000
@@ -24,17 +35,33 @@ services:
       # Accepts: true/yes/1 to disable auto-mount (default: false)
       # - DISABLE_LIBRARY_AUTOMOUNT=false
     volumes:
-      # CW users migrating should stop their existing CW instance, make a copy of the config folder, and bind that here to carry over all of their user settings etc.
-      - /mnt/data/containers/cwa/config:/config
+      # Local app state lives beside this Compose file and is excluded from Git.
+      - type: bind
+        source: ./config
+        target: /config
+        bind:
+          create_host_path: false
       # This is an ingest dir, NOT a library one. Anything added here will be automatically added to your library according to the settings you have configured in CWA Settings page. All files placed here are REMOVED AFTER PROCESSING
-      - /mnt/data/containers/cwa/ingest:/cwa-book-ingest
+      - type: bind
+        source: ./ingest
+        target: /cwa-book-ingest
+        bind:
+          create_host_path: false
       # If you don't have an existing library, CWA will automatically create one at the bind provided here
       - /mnt/data/media/books:/calibre-library
       # If you use calibre plugins, you can bind your plugins folder here to have CWA attempt to add them to it's workflow (WIP) /config/.config/calibre/plugins
       # If you are starting with a fresh install, you also need to copy customize.py.json to the Calibre config volume above, in /config/.config/calibre/customize.py.json, see the README for more info
     ports:
       - 8083:8083
+    networks:
+      - default
+      - ingress
     # If you set CWA_PORT_OVERRIDE to a port below 1024, you may need to uncomment the following line:
     # cap_add:
     #   - NET_BIND_SERVICE
     restart: unless-stopped
+networks:
+  default: {}
+  ingress:
+    external: true
+    name: ingress

@@ -25,6 +25,7 @@
           - linux-image-amd64
           - nfs-common
           - python3-debian
+          - rsync
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -107,6 +108,34 @@
           [Unit]
           # Keep Docker stopped if a required TrueNAS mount cannot be established.
           RequiresMountsFor={{ truenas_nfs_mounts | selectattr('container_host_required', 'equalto', true) | map(attribute='path') | join(' ') }}
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Give Docker the Debian group for root-squashed NFS access
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/docker.service.d/20-nfs-group.conf
+        content: |
+          [Service]
+          SupplementaryGroups=debian
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Ensure the containerd service drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/containerd.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Give containerd the Debian group for root-squashed NFS access
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/containerd.service.d/20-nfs-group.conf
+        content: |
+          [Service]
+          SupplementaryGroups=debian
         owner: root
         group: root
         mode: '0644'

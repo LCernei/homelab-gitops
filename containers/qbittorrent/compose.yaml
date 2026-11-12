@@ -1,23 +1,35 @@
 name: qbittorrent
 services:
+  init-permissions:
+    image: alpine:latest
+    command: ["sh", "-c", "chown -R 1000:1000 /config"]
+    network_mode: none
+    volumes:
+      - ./config:/config
+
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
     restart: unless-stopped
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
     ports:
       - 8080:8080 # Web UI Port
       - 6881:6881 # Torrent peer traffic (TCP)
       - 6881:6881/udp # Torrent peer traffic (UDP)
     volumes:
-      # Persistent qBittorrent configuration on TrueNAS
-      - /mnt/data/containers/qbittorrent/config:/config
+      # Local app state lives beside this Compose file and is excluded from Git.
+      - type: bind
+        source: ./config
+        target: /config
+        bind:
+          create_host_path: false
       # Your TrueNAS NFS mount mapped as Read/Write (:rw is the default)
       # This points to the parent media directory so it can write directly to your downloads/movies paths
       - /mnt/data/media:/downloads
     user: 1000:1000
     environment:
-      - PUID=1000
-      - PGID=1000
       - TZ=Europe/Chisinau
       - WEBUI_PORT=8080
       - QBITTORRENT__WEBUI__AUTH_SUBNET_WHITELIST_ENABLED=false

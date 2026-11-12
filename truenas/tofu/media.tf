@@ -18,6 +18,26 @@ import {
   id = "data/media/documents"
 }
 
+import {
+  to = truenas_filesystem_permissions.media
+  id = "/mnt/data/media"
+}
+
+import {
+  to = truenas_filesystem_permissions.books
+  id = "/mnt/data/media/books"
+}
+
+import {
+  to = truenas_filesystem_permissions.movies
+  id = "/mnt/data/media/movies"
+}
+
+import {
+  to = truenas_filesystem_permissions.documents
+  id = "/mnt/data/media/documents"
+}
+
 resource "truenas_dataset" "media" {
   name = "data/media"
 
@@ -44,6 +64,54 @@ resource "truenas_dataset" "movies" {
 
 resource "truenas_dataset" "documents" {
   name = "data/media/documents"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_filesystem_permissions" "media" {
+  path      = truenas_dataset.media.mountpoint
+  uid       = 1000
+  gid       = 1000
+  mode      = "775"
+  recursive = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_filesystem_permissions" "books" {
+  path      = truenas_dataset.books.mountpoint
+  uid       = 1000
+  gid       = 1000
+  mode      = "775"
+  recursive = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_filesystem_permissions" "movies" {
+  path      = truenas_dataset.movies.mountpoint
+  uid       = 1000
+  gid       = 1000
+  mode      = "775"
+  recursive = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "truenas_filesystem_permissions" "documents" {
+  path      = truenas_dataset.documents.mountpoint
+  uid       = 1000
+  gid       = 1000
+  mode      = "775"
+  recursive = false
 
   lifecycle {
     prevent_destroy = true

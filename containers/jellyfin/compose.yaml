@@ -1,18 +1,35 @@
 name: jellyfin
 services:
+  init-permissions:
+    image: alpine:latest
+    command: ["sh", "-c", "chown -R 1000:1000 /config /cache"]
+    network_mode: none
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+
   jellyfin:
     image: jellyfin/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
     ports:
       - "8096:8096/tcp"
       - "7359:7359/udp"
     volumes:
-      # Persistent configuration on TrueNAS; regenerable cache stays on the VM
-      - /mnt/data/containers/jellyfin/config:/config
-      - ./cache:/cache
-      # Keep regenerable Trickplay previews separate from the config directory.
-      - ./trickplay:/config/data/trickplay
+      # Local config and regenerable cache stay beside this Compose file.
+      - type: bind
+        source: ./config
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./cache
+        target: /cache
+        bind:
+          create_host_path: false
       # Your TrueNAS NFS media mounts mapped into the container
       - /mnt/data/media/movies:/media/movies:ro
     devices:
@@ -28,3 +45,11 @@ services:
     user: "1000:1000"
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    networks:
+      - default
+      - ingress
+networks:
+  default: {}
+  ingress:
+    external: true
+    name: ingress

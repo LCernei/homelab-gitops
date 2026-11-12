@@ -1,0 +1,38 @@
+---
+- name: Access the NAS mount to trigger its automount
+  # Root is squashed by NFS; use the same UID/GID as the actual copy.
+  become_user: "{{ containers_backup_user }}"
+  ansible.builtin.stat:
+    path: "{{ containers_backup_mount }}/."
+
+- name: Read the active filesystem at the NAS mountpoint
+  become_user: "{{ containers_backup_user }}"
+  ansible.builtin.command:
+    argv:
+      - findmnt
+      - --json
+      - --list
+      - --types
+      - nfs,nfs4
+      - --output
+      - SOURCE,FSTYPE,TARGET
+      - --mountpoint
+      - "{{ containers_backup_mount }}"
+  register: containers_backup_filesystem
+  changed_when: false
+  # Exit 1 means no matching NFS mount; report it through the assertion below.
+  failed_when: containers_backup_filesystem.rc not in [0, 1]
+
+- name: Require the exact expected NFS export and mountpoint
+  vars:
+    backup_nfs_mounts: "{{ ((containers_backup_filesystem.stdout or '{}') | from_json).get('filesystems', []) }}"
+  ansible.builtin.assert:
+    that:
+      - backup_nfs_mounts | length == 1
+      - backup_nfs_mounts[0].source == truenas_nfs_server ~ ':' ~ containers_backup_export
+      - backup_nfs_mounts[0].fstype in ['nfs', 'nfs4']
+      - backup_nfs_mounts[0].target == containers_backup_mount
+    fail_msg: >-
+      Refusing to copy app state: expected {{ truenas_nfs_server }}:{{ containers_backup_export }}
+      mounted at {{ containers_backup_mount }} over NFS.
+      Observed NFS mounts: {{ backup_nfs_mounts }}.

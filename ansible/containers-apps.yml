@@ -8,8 +8,39 @@
     containers_repo_path: /home/debian/homelab-gitops
     containers_vault_file: "{{ playbook_dir }}/vault/containers-secrets.yml"
     containers_vault: {}
+    containers_ingress_network: ingress
 
   tasks:
+    - name: Inspect the shared ingress network
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - inspect
+          - "{{ containers_ingress_network }}"
+      register: containers_ingress_network_inspect
+      changed_when: false
+      failed_when: false
+
+    - name: Require the shared ingress network to use the bridge driver
+      ansible.builtin.assert:
+        that:
+          - (containers_ingress_network_inspect.stdout | from_json)[0]['Driver'] == 'bridge'
+        fail_msg: >-
+          Docker network {{ containers_ingress_network }} exists but is not a bridge network.
+      when: containers_ingress_network_inspect.rc == 0
+
+    - name: Create the shared ingress network when it is missing
+      ansible.builtin.command:
+        argv:
+          - docker
+          - network
+          - create
+          - --driver
+          - bridge
+          - "{{ containers_ingress_network }}"
+      when: containers_ingress_network_inspect.rc != 0
+
     - name: Check whether the encrypted Compose secrets file exists on the controller
       ansible.builtin.stat:
         path: "{{ containers_vault_file }}"
@@ -23,13 +54,6 @@
         file: "{{ containers_vault_file }}"
         name: containers_vault
       when: containers_vault_file_stat.stat.exists
-
-    - name: Report that Compose secret delivery is not configured yet
-      ansible.builtin.debug:
-        msg: >-
-          No encrypted secrets file was found at {{ containers_vault_file }};
-          app preparation completed, but Compose .env files were not written.
-      when: not containers_vault_file_stat.stat.exists
 
     - name: Check for the containers directory in the VM checkout
       ansible.builtin.stat:
@@ -47,11 +71,19 @@
           before running Ansible Vault secret delivery.
       when: containers_vault_file_stat.stat.exists
 
+    - name: Report that Compose secret delivery is not configured yet
+      ansible.builtin.debug:
+        msg: >-
+          No encrypted secrets file was found at {{ containers_vault_file }};
+          app preparation completed, but Compose .env files were not written.
+      when: not containers_vault_file_stat.stat.exists
+
     - name: Discover first-level Compose files in the checkout
       ansible.builtin.find:
         paths: "{{ containers_repo_path }}/containers"
         patterns: compose.yaml
-        recurse: false
+        recurse: true
+        depth: 2
         file_type: file
       register: containers_compose_files
       when: containers_vault_file_stat.stat.exists

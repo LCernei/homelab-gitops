@@ -8,15 +8,19 @@ datasets:
   - name: data/media
     mountpoint: /mnt/data/media
     used: 303G
+    permissions: uid 1000, gid 1000, mode 775 (observed on TrueNAS)
   - name: data/media/movies
     mountpoint: /mnt/data/media/movies
     used: 303G
+    permissions: uid 1000, gid 1000, mode 775 (observed on TrueNAS)
   - name: data/media/books
     mountpoint: /mnt/data/media/books
     used: 28.1M
+    permissions: uid 1000, gid 1000, mode 775 (observed on TrueNAS)
   - name: data/media/documents
     mountpoint: /mnt/data/media/documents
     used: 96K
+    permissions: uid 1000, gid 1000, mode 775 (observed on TrueNAS)
   - name: data/containers
     mountpoint: /mnt/data/containers
     used: 212M

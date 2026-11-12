@@ -12,11 +12,9 @@ services:
       - NEWT_SECRET
     networks:
       - default
-      - cwa_default
-      - jellyfin_default
+      - ingress
 networks:
   default: {}
-  jellyfin_default:
+  ingress:
     external: true
-  cwa_default:
-    external: true
+    name: ingress

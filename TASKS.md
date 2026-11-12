@@ -27,7 +27,7 @@ This list reflects the state last inspected. “Configured” means a change was
 
 These decisions are prerequisites for creating backup targets and defining them in IaC.
 
-- [ ] Confirm which container app-state paths are required for recovery, including CWA config/ingest, Jellyfin config, qBittorrent config, and Newt secrets.
+- [x] Choose manual mirror scope: CWA, Jellyfin, and qBittorrent config plus optional Komodo keys; exclude CWA ingest and regenerable Jellyfin cache/Trickplay. Recover Newt environment values from separately backed-up Vault; verify Komodo database dumps separately.
 - [ ] Decide whether media snapshots are sufficient for the books and downloaded media, or whether any data needs a separate backup copy.
 - [ ] Confirm stable client IPs and access rules for HAOS, the Debian VM, and PVE before creating restricted NFS backup shares.
 - [ ] Choose snapshot and backup retention limits that fit the NAS's available capacity.
@@ -39,7 +39,9 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 - [ ] Create separate TrueNAS backup datasets and restricted NFS shares for HAOS and container app data; add `proxmox` only if a measured VM backup justifies it.
 - [ ] Configure automatic HAOS backups to the TrueNAS target and keep the emergency kit outside the NAS.
-- [ ] Configure backups for required container app-state directories; exclude regenerable caches.
+- [x] Configure and run manual config mirrors to the existing NAS app folders (user-reported success 2026-11-12); exclude CWA ingest and regenerable caches.
+- [x] Implement the on-demand rsync mirror playbook and fix NFS mount verification for root squashing and layered automounts; user reported a successful run on 2026-11-12.
+- [ ] Verify optional Komodo key copies and dated database dumps; securely back up the encrypted Vault and its password separately.
 - [ ] Configure ZFS snapshot schedules and bounded retention for media and backup datasets.
 - [ ] Measure initial backup sizes and verify pool capacity and retention behavior.
 - [ ] Test restoring at least one Compose app and one HAOS backup; record the exact steps and result.
@@ -52,6 +54,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Import the four existing media datasets and three NFS shares; the reviewed apply reported 7 imported, 0 added, 0 changed, 0 destroyed.
 - [ ] Securely back up the resulting TrueNAS OpenTofu state outside this checkout.
 - [x] Declare and create the protected TrueNAS app-data dataset as a separate OpenTofu resource after reviewing a one-addition plan.
+- [x] Inspect the TrueNAS media dataset root owners, modes, and ACLs over read-only SSH; declare matching non-recursive permissions resources in OpenTofu.
+- [ ] Review and apply the four media dataset permission resources; confirm the plan does not recursively change dataset contents.
 - [x] Declare UID/GID 1000 and mode `770` for the app-data dataset mountpoint using the TrueNAS filesystem-permissions resource.
 - [x] Review and apply the permissions plan.
 - [x] Verify the effective app-data dataset owner/group/mode on TrueNAS after the successful OpenTofu apply (`1000:1000`, `770`).
@@ -78,8 +82,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Diagnose why `/dev/dri` is absent: Intel PCI device `8086:46d4` is visible in the guest, but the running cloud kernel has no `i915` module.
 - [x] Add Debian's standard `linux-image-amd64` kernel to the Ansible host configuration as the repeatable fix for the missing cloud-kernel module.
 - [x] Boot Debian VM 200 into the standard kernel; verify `i915` loads and `/dev/dri` contains card and render devices.
-- [ ] After restoring Jellyfin, verify the container can access `/dev/dri/card0` and `/dev/dri/renderD128` and confirm hardware transcoding works.
-- [ ] Restore Compose files from Git and required app state from TrueNAS; verify services individually. Confirm NAS app-data is current before relying on it, since the recorded copy was compared before the old stacks switched to NAS paths.
+- [ ] After restoring Jellyfin, verify the container can access `/dev/dri/card1` and `/dev/dri/renderD128` and confirm hardware transcoding works.
+- [ ] Confirm the local CWA, Jellyfin, and qBittorrent configs contain the intended migrated settings and verify each app. The successful manual backup now mirrors local config back to the NAS; those NAS folders are no longer independent pre-migration copies.
 - [ ] Add approved backup datasets, NFS access lists, and snapshot schedules to TrueNAS IaC after Stage 2 decisions are complete.
 - [x] Create the Proxmox API user and token outside Git; keep the token secret out of this repository.
 - [x] Initialize `proxmox/tofu/` and confirm `tofu validate` succeeds.
@@ -97,6 +101,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Decide whether the router can provide DNS overrides; if not, plan Technitium with a fallback resolver that remains available during container-host outages.
 - [ ] Deploy Technitium and add stable local DNS records for the PVE host, TrueNAS, Debian VM, HAOS, and selected services.
 - [ ] Choose and deploy a local reverse proxy for HTTPS host routing; keep PVE/TrueNAS admin endpoints LAN-only and validate service clients before restricting direct ports.
+- [x] Add a Komodo Core/MongoDB/Periphery Compose reference with Vault-backed initial credentials; it has not been deployed.
 - [ ] Add TrueCommand as a non-critical management dashboard after backups are configured; back up its persistent data and keep TrueNAS-native alerts enabled.
 - [ ] Decide between Pocket ID (OIDC/passkeys) and a broader IdP such as Authentik if SAML/LDAP are required; test backup and break-glass access before connecting important services.
 
@@ -112,6 +117,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Remove the empty legacy dataset and NFS share through the user-run TrueNAS OpenTofu apply; read-only check confirmed the dataset is absent.
 - [ ] Verify the new paths and data before restoring Compose services.
 - [ ] Migrate live stack definitions to the Git-driven workflow using `containers/` in a planned change; verify mounts and app data before and after.
+- [x] Point CWA, Jellyfin, qBittorrent, and Komodo local state mounts at ignored directories beside their Compose files; one-shot Compose init services prepare app-owned paths, and Mongo initializes its database directory ownership.
 - [x] Add dynamic Ansible Vault delivery for Compose folders with `.env.example` files; actual encrypted values and Vault password still need to be provisioned and backed up securely.
 - [x] Split Ansible host management and Compose app configuration into separate playbooks; the app playbook prepares secrets but does not deploy stacks.
 - [x] Set the next Proxmox VM build name and Cloud-Init hostname to `containers`; the user will recreate the VM and run OpenTofu.
