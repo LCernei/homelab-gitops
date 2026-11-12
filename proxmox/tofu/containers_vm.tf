@@ -1,3 +1,21 @@
+# --- Imports: existing objects to adopt when absent from state ---
+# Retained for state recovery; review the complete plan before any apply.
+
+import {
+  to = proxmox_download_file.debian13_cloud_image
+  id = "gmktecpve/local:import/debian-13-generic-amd64.qcow2"
+}
+import {
+  to = proxmox_virtual_environment_file.containers_cloud_init
+  id = "gmktecpve/local:snippets/debian13.yaml"
+}
+import {
+  to = proxmox_virtual_environment_vm.containers
+  id = "gmktecpve/200"
+}
+
+# --- Desired state ---
+
 # Follow Debian's rolling latest Trixie generic cloud image for new VM builds.
 # The generic flavor includes the standard kernel, with broad hardware-driver support.
 # The Import content type must be enabled on PVE's `local` datastore.

@@ -39,6 +39,7 @@ nfs_shares:
     enabled: true
     host_or_network_allowlist: []
   - path: /mnt/data/containers
+    id: 9 # Recorded in local OpenTofu state; verify after NAS/share recreation.
     enabled: true
     host_or_network_allowlist: []
     read_only: false

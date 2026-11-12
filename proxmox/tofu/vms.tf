@@ -1,9 +1,12 @@
-# Import the existing HAOS VM. Debian VM 200 is described separately in
-# containers_vm.tf as a new Debian 13 rebuild; template 9000 remains retired.
+# --- Imports: existing objects to adopt when absent from state ---
+# Retained for state recovery; review the complete plan before any apply.
+
 import {
   to = proxmox_virtual_environment_vm.haos
   id = "gmktecpve/201"
 }
+
+# --- Desired state ---
 
 resource "proxmox_virtual_environment_vm" "haos" {
   name      = "haos"

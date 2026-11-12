@@ -6,11 +6,11 @@ This OpenTofu configuration manages selected datasets and NFS shares on TrueNAS 
 
 - Create a TrueNAS API key for the provider and supply it as `TF_VAR_truenas_api_key`. Do not put the key in this repository or in a `.tfvars` file that could be committed.
 - If the NAS certificate is self-signed, set `TF_VAR_truenas_insecure=true` for the local run, or configure a trusted CA instead.
-- State and provider lock files belong to this workspace; `.terraform/` and state files are ignored by Git. Back up state securely after importing.
+- Keep the provider lock file in Git; `.terraform/` and state files are ignored. Preserve local state during normal work. The chosen state-loss policy is [re-import from surviving live resources](../../docs/opentofu-state-recovery.md) instead of external state backups.
 
 ## Existing resources and state
 
-The four existing media datasets and three NFS shares were imported into local OpenTofu state on 2026-11-11. The import-only apply reported `7 imported, 0 added, 0 changed, 0 destroyed`. Importing recorded the existing objects in state; it did not modify their settings or copy data. The state is local, ignored by Git, and still needs a secure backup outside this checkout.
+The four existing media datasets and three NFS shares were imported into local OpenTofu state on 2026-11-11. The import-only apply reported `7 imported, 0 added, 0 changed, 0 destroyed`. Importing recorded the existing objects in state; it did not modify their settings or copy data. The state is local and ignored by Git. The user chooses to reconstruct lost state through imports; the [recovery procedure](../../docs/opentofu-state-recovery.md) covers all currently declared datasets, permissions, and shares. Verify live share IDs first; a complete recovery test is still pending.
 
 The NFS allow-lists are currently empty, matching TrueNAS. Empty lists allow all clients that can reach the server. Restrict them only after confirming the stable IPs of the intended clients.
 
@@ -23,3 +23,7 @@ Container app data now lives in `data/containers`, with its NFS share mounted on
 The containers app-data NFS share remains read/write with empty host and network allow-lists, matching the existing shares. The dataset's `770` Unix mode limits file access to UID/GID 1000. The Debian host's Docker and containerd systemd units include the local `debian` group (GID 1000) as a supplementary group, so root-squashed NFS requests from the container runtime can use the existing group permissions without adding NAS-side user mappings.
 
 Backup datasets and snapshot schedules are not yet declared here. Add them after the NAS backup-share permissions and retention are decided.
+
+## Import and desired-state layout
+
+Each resource file groups its retained `import` blocks at the top, above a `Desired state` comment divider. Imports are skipped for objects already tracked at their resource addresses. This supports reconstruction of lost local state through a reviewed import-only plan and apply; see the [state recovery procedure](../../docs/opentofu-state-recovery.md). The divider is a reading convention, not execution order. The same plan can also propose remote changes, so inspect it before applying. For intentional creation of an absent object, adjust its import block in the separately reviewed build change.

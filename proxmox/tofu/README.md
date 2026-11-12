@@ -79,7 +79,7 @@ Run a fresh `tofu plan` after the HCL edits; the previous plan is stale. Review 
 
 The follow-up plan on 2026-11-07 reported `3 to import, 0 to add, 3 to change, 0 to destroy`. The only remaining differences were the three `agent.wait_for_ip.disabled = true` provider settings; VM 200's PCI ROM and startup delay were no longer planned for change. This plan was reviewed and applied. The output reported three imports, three provider-only changes, and no additions or destructions. The reviewed plan contained no Proxmox VM configuration changes. The tradeoff is that OpenTofu's IP/interface address attributes are empty. The provider release notes state that provider-only agent changes do not reboot VMs.
 
-The import created `terraform.tfstate` in this directory. It is ignored by Git, but is essential for future runs. A fresh plan on 2026-11-07 reported `No changes. Your infrastructure matches the configuration.` Keep the state private and make a secure backup outside this checkout; a second file on the same laptop is not an independent backup. Do not commit the state or any saved plan file.
+The import created `terraform.tfstate` in this directory. It is ignored by Git, but is essential for future runs. A fresh plan on 2026-11-07 reported `No changes. Your infrastructure matches the configuration.` Keep local state private and do not commit it or any saved plan file. The user chooses to recover lost state by re-importing surviving live resources instead of keeping external state backups. See the [complete state recovery procedure](../../docs/opentofu-state-recovery.md), including bootstrap-file and VM creation-input limitations. This full recovery workflow has not been tested.
 
 ## Rebuild containers VM 200
 
@@ -94,3 +94,7 @@ Cloud-Init runs once per VM instance and handles only first-boot access and the 
 On 2026-11-11, the first VM apply attempt failed while uploading the Cloud-Init snippet because `local` did not allow `snippets`. `storage.tf` now imports and updates the existing `local` storage, and the snippet upload depends on that update. The user reported the follow-up apply completed with `1 imported, 2 added, 1 changed, 0 destroyed`; VM 200 was created. The initial guest-IP output returned `127.0.0.1`, so the expression was changed to select an address in the configured LAN CIDR. The user then reported `<containers-address>`. The current output name is `containers_ipv4`. Ansible has been applied to the existing guest; rerun it after the planned VM recreation.
 
 After import, ordinary plans compare the HCL and saved state with live PVE. A later apply can change Proxmox, so always review it first. This is why the first adoption is split into a plan and a separately reviewed import.
+
+## Import and desired-state layout
+
+Each resource file groups its retained `import` blocks at the top, above a `Desired state` comment divider. Imports are skipped for objects already tracked at their resource addresses. This supports reconstruction of lost local state through a reviewed import-only plan and apply; see the [state recovery procedure](../../docs/opentofu-state-recovery.md). The divider is a reading convention, not execution order. The same plan can also propose remote changes, so inspect it before applying. For intentional creation of an absent object, adjust its import block in the separately reviewed build change.

@@ -39,12 +39,15 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 - [ ] Create separate TrueNAS backup datasets and restricted NFS shares for HAOS and container app data; add `proxmox` only if a measured VM backup justifies it.
 - [ ] Configure automatic HAOS backups to the TrueNAS target and keep the emergency kit outside the NAS.
+- [ ] After a successful HAOS backup is confirmed, move any unique recovery details from `truenas/inventory.yaml` into `docs/inventory.md`, update references, and delete the redundant YAML inventory.
 - [x] Configure and run manual config mirrors to the existing NAS app folders (user-reported success 2026-11-12); exclude CWA ingest and regenerable caches.
 - [x] Implement the on-demand rsync mirror playbook and fix NFS mount verification for root squashing and layered automounts; user reported a successful run on 2026-11-12.
-- [ ] Verify optional Komodo key copies and dated database dumps; securely back up the encrypted Vault and its password separately.
+- [ ] Verify optional Komodo key copies and dated database dumps.
+- [x] Back up Ansible Vault and its password in Bitwarden (user-reported).
 - [ ] Configure ZFS snapshot schedules and bounded retention for media and backup datasets.
 - [ ] Measure initial backup sizes and verify pool capacity and retention behavior.
-- [ ] Test restoring at least one Compose app and one HAOS backup; record the exact steps and result.
+- [x] Test a manual app-config restore by copying the saved files back; user reports it works. The specific app and exact commands were not recorded.
+- [ ] Test restoring a HAOS backup and record the steps and result.
 - [ ] Decide whether to retain a small number of PVE VM backups after measuring size; keep them supplemental to HAOS and app-data backups.
 - [ ] Decide whether irreplaceable NAS data needs a second copy outside the NAS/house.
 
@@ -52,7 +55,9 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 - [x] Create a scoped TrueNAS API key outside Git and review an import-only OpenTofu plan for the existing media datasets and NFS shares.
 - [x] Import the four existing media datasets and three NFS shares; the reviewed apply reported 7 imported, 0 added, 0 changed, 0 destroyed.
-- [ ] Securely back up the resulting TrueNAS OpenTofu state outside this checkout.
+- [x] Choose state-loss recovery by re-importing existing live resources instead of external state backups; document all current resource addresses and import identifiers in `docs/opentofu-state-recovery.md`.
+- [x] Add import blocks for all nineteen current resources, grouped above desired state in each resource file; record containers NFS share ID 9 from local state.
+- [ ] Verify current TrueNAS NFS share IDs, including the containers share, and test the documented re-import workflow in an isolated recovery exercise.
 - [x] Declare and create the protected TrueNAS app-data dataset as a separate OpenTofu resource after reviewing a one-addition plan.
 - [x] Inspect the TrueNAS media dataset root owners, modes, and ACLs over read-only SSH; declare matching non-recursive permissions resources in OpenTofu.
 - [ ] Review and apply the four media dataset permission resources; confirm the plan does not recursively change dataset contents.
@@ -90,7 +95,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Reconcile VM 200's existing PCI ROM and startup settings in HCL; review the follow-up plan and confirm its only updates are provider-only guest-agent IP lookup settings.
 - [x] Apply the reviewed Proxmox plan to import VMs 200/201 and template 9000; no Proxmox VM configuration changes were in the reviewed diff.
 - [x] Run a fresh Proxmox `tofu plan`; it reported no changes.
-- [ ] Make a secure backup of `proxmox/tofu/terraform.tfstate` outside this checkout; keep the state file and any copies out of Git.
+- [ ] Test Proxmox state reconstruction in isolation, including bootstrap file metadata and VM disk creation inputs; review the resulting plan for unexpected replacements. Keep normal local state out of Git.
 - [ ] Extend PVE IaC to approved host/network/storage settings without changing the current VM disks or the iGPU/USB mappings unintentionally.
 - [x] Inspect VM 9000's generated Cloud-Init user-data; no `cicustom` snippet reference was found, and the non-secret defaults are recorded in `docs/recovery.md`.
 - [x] Configure the Debian 13 GenericCloud URL to follow Trixie's rolling `latest` image; do not recreate the experimental template unless it proves useful.
@@ -109,7 +114,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 
 - [ ] Choose a CI/CD or GitOps deployment path for the Debian VM and document how secrets reach services without entering Git.
 - [x] Retain Dockge's Compose reference definition for now; no live service changes were made.
-- [ ] Back up the local TrueNAS OpenTofu state outside the repository before changing managed storage.
+- [ ] Before changing managed storage, confirm local state is present and complete; if lost, follow `docs/opentofu-state-recovery.md` before any apply.
 - [ ] Confirm the local OpenTofu state tracks `data/containers`, its UID/GID 1000 permissions, and its NFS share; review a user-run plan for unexpected changes.
 - [x] Verify the `data/containers` export is mounted on Debian at `/mnt/data/containers`, with the expected owner and mode.
 - [x] Move the five app-data directories to the new export; a read-only comparison found them only in the destination, and no containers were running.
@@ -118,7 +123,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Verify the new paths and data before restoring Compose services.
 - [ ] Migrate live stack definitions to the Git-driven workflow using `containers/` in a planned change; verify mounts and app data before and after.
 - [x] Point CWA, Jellyfin, qBittorrent, and Komodo local state mounts at ignored directories beside their Compose files; one-shot Compose init services prepare app-owned paths, and Mongo initializes its database directory ownership.
-- [x] Add dynamic Ansible Vault delivery for Compose folders with `.env.example` files; actual encrypted values and Vault password still need to be provisioned and backed up securely.
+- [x] Add dynamic Ansible Vault delivery for Compose folders with `.env.example` files; the user reports Vault and its password are backed up in Bitwarden; per-service secret delivery has not been separately confirmed.
 - [x] Split Ansible host management and Compose app configuration into separate playbooks; the app playbook prepares secrets but does not deploy stacks.
 - [x] Set the next Proxmox VM build name and Cloud-Init hostname to `containers`; the user will recreate the VM and run OpenTofu.
 - [x] Rename the OpenTofu VM resource to `containers` with a `moved` block, then remove VM 200's destroy guard so its explicitly planned replacement can proceed after the user reviews the plan.

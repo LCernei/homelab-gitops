@@ -1,42 +1,52 @@
+# --- Imports: existing objects to adopt when absent from state ---
+# Retained for state recovery; review the complete plan before any apply.
+
 import {
   to = truenas_dataset.media
   id = "data/media"
 }
-
 import {
   to = truenas_dataset.books
   id = "data/media/books"
 }
-
 import {
   to = truenas_dataset.movies
   id = "data/media/movies"
 }
-
 import {
   to = truenas_dataset.documents
   id = "data/media/documents"
 }
-
 import {
   to = truenas_filesystem_permissions.media
   id = "/mnt/data/media"
 }
-
 import {
   to = truenas_filesystem_permissions.books
   id = "/mnt/data/media/books"
 }
-
 import {
   to = truenas_filesystem_permissions.movies
   id = "/mnt/data/media/movies"
 }
-
 import {
   to = truenas_filesystem_permissions.documents
   id = "/mnt/data/media/documents"
 }
+import {
+  to = truenas_nfs_share.movies
+  id = "5"
+}
+import {
+  to = truenas_nfs_share.books
+  id = "6"
+}
+import {
+  to = truenas_nfs_share.documents
+  id = "7"
+}
+
+# --- Desired state ---
 
 resource "truenas_dataset" "media" {
   name = "data/media"
@@ -116,21 +126,6 @@ resource "truenas_filesystem_permissions" "documents" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-import {
-  to = truenas_nfs_share.movies
-  id = "5"
-}
-
-import {
-  to = truenas_nfs_share.books
-  id = "6"
-}
-
-import {
-  to = truenas_nfs_share.documents
-  id = "7"
 }
 
 resource "truenas_nfs_share" "movies" {

@@ -1,3 +1,22 @@
+# --- Imports: existing objects to adopt when absent from state ---
+# Retained for state recovery; review the complete plan before any apply.
+# NFS share ID 9 is recorded in local state; recheck it after NAS/share recreation.
+
+import {
+  to = truenas_dataset.containers
+  id = "data/containers"
+}
+import {
+  to = truenas_filesystem_permissions.containers
+  id = "/mnt/data/containers"
+}
+import {
+  to = truenas_nfs_share.containers
+  id = "9"
+}
+
+# --- Desired state ---
+
 resource "truenas_dataset" "containers" {
   name = "data/containers"
 

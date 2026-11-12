@@ -79,7 +79,7 @@ For a manual equivalent on the VM, after stopping CWA safely:
 rsync -a --no-owner --no-group --delete-delay --delete-excluded -- /home/debian/homelab-gitops/containers/cwa/config/ /mnt/data/containers/cwa/config/
 ```
 
-Run this as `debian` and verify the NAS mount first; the playbook handles those checks and stop/restart steps. For restore, stop the app and copy its NAS config contents into a fresh local config directory with the correct ownership before restarting. Restore environment files from Vault and Komodo's database separately. The user reported a successful manual backup run on 2026-11-12 after the mount-check fixes. A restore test and separate verification of optional Komodo keys/database backups remain pending.
+Run this as `debian` and verify the NAS mount first; the playbook handles those checks and stop/restart steps. For restore, stop the app and copy its NAS config contents into a fresh local config directory with the correct ownership before restarting. Restore environment files from Vault and Komodo's database separately. The user reported a successful manual backup run on 2026-11-12 after the mount-check fixes. The user also reports a successful manual app-config restore by copying files back; the specific app and commands were not recorded. Optional Komodo key/database recovery remains unverified. Vault and its password are backed up in Bitwarden (user-reported).
 
 Offline validation:
 

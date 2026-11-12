@@ -1,3 +1,13 @@
+# --- Imports: existing objects to adopt when absent from state ---
+# Retained for state recovery; review the complete plan before any apply.
+
+import {
+  to = proxmox_storage_directory.local
+  id = "local"
+}
+
+# --- Desired state ---
+
 # Adopt Proxmox's built-in directory storage and allow Cloud-Init snippets.
 # Import the existing storage before applying; do not create a second `local`.
 resource "proxmox_storage_directory" "local" {
@@ -15,9 +25,4 @@ resource "proxmox_storage_directory" "local" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-import {
-  to = proxmox_storage_directory.local
-  id = "local"
 }
