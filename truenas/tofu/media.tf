@@ -49,7 +49,10 @@ import {
 # --- Desired state ---
 
 resource "truenas_dataset" "media" {
-  name = "data/media"
+  name       = "${truenas_dataset.root.name}/media"
+  recordsize = "1M"
+  snapdir    = "HIDDEN"
+  copies     = 1
 
   lifecycle {
     prevent_destroy = true
@@ -57,7 +60,8 @@ resource "truenas_dataset" "media" {
 }
 
 resource "truenas_dataset" "books" {
-  name = "data/media/books"
+  name   = "${truenas_dataset.media.name}/books"
+  copies = 1
 
   lifecycle {
     prevent_destroy = true
@@ -65,7 +69,8 @@ resource "truenas_dataset" "books" {
 }
 
 resource "truenas_dataset" "movies" {
-  name = "data/media/movies"
+  name   = "${truenas_dataset.media.name}/movies"
+  copies = 1
 
   lifecycle {
     prevent_destroy = true
@@ -73,7 +78,8 @@ resource "truenas_dataset" "movies" {
 }
 
 resource "truenas_dataset" "documents" {
-  name = "data/media/documents"
+  name   = "${truenas_dataset.media.name}/documents"
+  copies = 1
 
   lifecycle {
     prevent_destroy = true
@@ -129,11 +135,13 @@ resource "truenas_filesystem_permissions" "documents" {
 }
 
 resource "truenas_nfs_share" "movies" {
-  path     = truenas_dataset.movies.mountpoint
-  enabled  = true
-  hosts    = []
-  networks = []
-  ro       = false
+  path         = truenas_dataset.movies.mountpoint
+  enabled      = true
+  hosts        = []
+  networks     = []
+  ro           = false
+  mapall_user  = truenas_user.local["homelab"].username
+  mapall_group = truenas_group.local["homelab"].name
 
   lifecycle {
     prevent_destroy = true
@@ -141,11 +149,13 @@ resource "truenas_nfs_share" "movies" {
 }
 
 resource "truenas_nfs_share" "books" {
-  path     = truenas_dataset.books.mountpoint
-  enabled  = true
-  hosts    = []
-  networks = []
-  ro       = false
+  path         = truenas_dataset.books.mountpoint
+  enabled      = true
+  hosts        = []
+  networks     = []
+  ro           = false
+  mapall_user  = truenas_user.local["homelab"].username
+  mapall_group = truenas_group.local["homelab"].name
 
   lifecycle {
     prevent_destroy = true
@@ -153,11 +163,13 @@ resource "truenas_nfs_share" "books" {
 }
 
 resource "truenas_nfs_share" "documents" {
-  path     = truenas_dataset.documents.mountpoint
-  enabled  = true
-  hosts    = []
-  networks = []
-  ro       = false
+  path         = truenas_dataset.documents.mountpoint
+  enabled      = true
+  hosts        = []
+  networks     = []
+  ro           = false
+  mapall_user  = truenas_user.local["homelab"].username
+  mapall_group = truenas_group.local["homelab"].name
 
   lifecycle {
     prevent_destroy = true

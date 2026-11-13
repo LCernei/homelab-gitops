@@ -18,7 +18,7 @@ import {
 # --- Desired state ---
 
 resource "truenas_dataset" "containers" {
-  name = "data/containers"
+  name = "${truenas_dataset.root.name}/containers"
 
   lifecycle {
     prevent_destroy = true

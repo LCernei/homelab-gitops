@@ -15,3 +15,14 @@ variable "truenas_insecure" {
   type        = bool
   default     = false
 }
+
+variable "truenas_alert_attributes" {
+  description = "Private Telegram alert JSON keyed by telegram, including type, bot_token, and chat_ids. Supply securely outside Git."
+  type        = map(string)
+  sensitive   = true
+
+  validation {
+    condition     = contains(keys(var.truenas_alert_attributes), "telegram")
+    error_message = "Supply the existing Telegram target's attributes through a private input."
+  }
+}

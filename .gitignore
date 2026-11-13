@@ -24,3 +24,4 @@ truenas/*.db
 truenas/*.tar
 truenas/*.tar.gz
 truenas/config-export-plain/
+truenas/inventory-exports/

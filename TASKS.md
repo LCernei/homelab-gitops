@@ -29,25 +29,37 @@ These decisions are prerequisites for creating backup targets and defining them 
 
 - [x] Choose manual mirror scope: CWA, Jellyfin, and qBittorrent config plus optional Komodo keys; exclude CWA ingest and regenerable Jellyfin cache/Trickplay. Recover Newt environment values from separately backed-up Vault; verify Komodo database dumps separately.
 - [ ] Decide whether media snapshots are sufficient for the books and downloaded media, or whether any data needs a separate backup copy.
-- [ ] Confirm stable client IPs and access rules for HAOS, the Debian VM, and PVE before creating restricted NFS backup shares.
-- [ ] Choose snapshot and backup retention limits that fit the NAS's available capacity.
-- [ ] Confirm a valid GPG public key and that its matching private key can be kept safely offline before exporting TrueNAS config with the password secret seed. The currently published key was rejected as invalid; no export has been created.
+- [x] Choose no NFS host/network restrictions for the HAOS backup share; record HAOS address `<haos-address>` (user-reported).
+- [ ] Confirm stable client IPs and access rules for future Debian/PVE backup shares.
+- [x] Choose initial snapshot retention: containers daily / 14 days, books weekly / 30 days; no other snapshot datasets for now (user decision 2026-11-13). Monitor actual space use.
+- [x] Download a TrueNAS configuration export with its password secret seed (25.10.8 export provided and inspected 2026-11-13).
+- [ ] Confirm encrypted storage for that export outside Git and outside the NAS; keep the archive password in Bitwarden if using password encryption.
 
 ## Stage 3: Configure and verify backups
 
 After Stage 2 decisions are recorded in `docs/backups.md`:
 
-- [ ] Create separate TrueNAS backup datasets and restricted NFS shares for HAOS and container app data; add `proxmox` only if a measured VM backup justifies it.
-- [ ] Configure automatic HAOS backups to the TrueNAS target and keep the emergency kit outside the NAS.
-- [ ] After a successful HAOS backup is confirmed, move any unique recovery details from `truenas/inventory.yaml` into `docs/inventory.md`, update references, and delete the redundant YAML inventory.
+- [x] Define HAOS backup datasets, root-owned permissions, and an unrestricted NFS share with root mapping; no dedicated account. Created resources are present in local OpenTofu state.
+- [x] Create the HAOS backup target and verify a completed backup on TrueNAS (user-reported 2026-11-13); record recovery imports from local state, including NFS share ID 10.
+- [ ] Create a separate container backup dataset/share if still wanted; add `proxmox` only if a measured VM backup justifies it.
+- [x] Complete HAOS backup setup with a successful backup on TrueNAS (user-reported 2026-11-13).
+- [x] Store the HAOS backup emergency kit in Bitwarden (user-confirmed 2026-11-13).
+- [x] Configure weekly automatic HAOS backups with three retained copies, plus occasional manual backups (user-confirmed 2026-11-13).
+- [x] After confirming a successful HAOS backup, consolidate the YAML storage inventory into `docs/inventory.md`, update references, and delete the redundant YAML inventory.
 - [x] Configure and run manual config mirrors to the existing NAS app folders (user-reported success 2026-11-12); exclude CWA ingest and regenerable caches.
 - [x] Implement the on-demand rsync mirror playbook and fix NFS mount verification for root squashing and layered automounts; user reported a successful run on 2026-11-12.
 - [ ] Verify optional Komodo key copies and dated database dumps.
 - [x] Back up Ansible Vault and its password in Bitwarden (user-reported).
-- [ ] Configure ZFS snapshot schedules and bounded retention for media and backup datasets.
+- [x] Define requested snapshots only: containers daily at 03:00 / 14 days; books Sunday at 03:15 / 30 days, NAS timezone Europe/Chisinau. Creation is recorded in local state.
+- [x] Create the two snapshot tasks; local state confirms books ID 1 and containers ID 2. Retain recovery import blocks.
+- [x] Verify snapshot operation (user-confirmed 2026-11-13; manual versus scheduled execution not specified).
+- [x] Confirm Telegram alert delivery works (user-reported 2026-11-13).
+- [x] Retire obsolete E-Mail/SNMP Trap definitions and imports so they are not recreated. Forget residual state entries without remote deletion.
+- [x] Read the fresh export and declare existing Telegram target ID 3, enabled at NOTICE severity, with a recovery import and private attributes.
+- [x] Import Telegram target ID 3 without remote changes (user-reported 2026-11-13: 1 imported, 0 added, 0 changed, 0 destroyed); local state confirms adoption.
 - [ ] Measure initial backup sizes and verify pool capacity and retention behavior.
 - [x] Test a manual app-config restore by copying the saved files back; user reports it works. The specific app and exact commands were not recorded.
-- [ ] Test restoring a HAOS backup and record the steps and result.
+- [x] Accept HAOS backup recovery without a restore test (user decision 2026-11-13); task closed, restore not performed.
 - [ ] Decide whether to retain a small number of PVE VM backups after measuring size; keep them supplemental to HAOS and app-data backups.
 - [ ] Decide whether irreplaceable NAS data needs a second copy outside the NAS/house.
 
@@ -57,7 +69,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Import the four existing media datasets and three NFS shares; the reviewed apply reported 7 imported, 0 added, 0 changed, 0 destroyed.
 - [x] Choose state-loss recovery by re-importing existing live resources instead of external state backups; document all current resource addresses and import identifiers in `docs/opentofu-state-recovery.md`.
 - [x] Add import blocks for all nineteen current resources, grouped above desired state in each resource file; record containers NFS share ID 9 from local state.
-- [ ] Verify current TrueNAS NFS share IDs, including the containers share, and test the documented re-import workflow in an isolated recovery exercise.
+- [x] Verify all five NFS share IDs against the provided 25.10.8 export (2026-11-13); retain recovery import blocks.
+- [ ] Test the documented TrueNAS re-import workflow in an isolated recovery exercise.
 - [x] Declare and create the protected TrueNAS app-data dataset as a separate OpenTofu resource after reviewing a one-addition plan.
 - [x] Inspect the TrueNAS media dataset root owners, modes, and ACLs over read-only SSH; declare matching non-recursive permissions resources in OpenTofu.
 - [ ] Review and apply the four media dataset permission resources; confirm the plan does not recursively change dataset contents.
@@ -99,7 +112,15 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Extend PVE IaC to approved host/network/storage settings without changing the current VM disks or the iGPU/USB mappings unintentionally.
 - [x] Inspect VM 9000's generated Cloud-Init user-data; no `cicustom` snippet reference was found, and the non-secret defaults are recorded in `docs/recovery.md`.
 - [x] Configure the Debian 13 GenericCloud URL to follow Trixie's rolling `latest` image; do not recreate the experimental template unless it proves useful.
-- [ ] Encrypt a TrueNAS configuration export to the confirmed recipient key and store only the encrypted export in GitHub. Keep the private key and any pool recovery key separately.
+- [x] Inspect the TrueNAS 25.10.8 export and declare 28 additional existing objects with imports: local accounts/groups, NFS/SSH and service boot flags, system settings, NTP/scrub, and alert targets. Preserve media Mapall mappings. No remote apply performed.
+- [x] Adopt the additional TrueNAS definitions through an import-only apply (user-reported 2026-11-13): 33 imported, 0 added, 0 changed, 0 destroyed. Keep notification attributes private and recoverable outside the checkout.
+- [x] Reconcile timezone with the later live plan: preserve `Europe/Chisinau`, superseding the older export value.
+- [x] Prepare requested SSH hardening in OpenTofu: disable AES128-CBC/NONE with `weak_ciphers = []`; authentication settings unchanged.
+- [x] Apply SSH hardening; local state confirms `weak_ciphers = []` (2026-11-13).
+- [x] Verify SSH access after hardening (user-confirmed 2026-11-13).
+- [x] Inspect supplied ZFS dataset properties and mirror status (2026-11-13); declare all ten non-internal filesystems, preserve explicit properties and inheritance, and prepare three additional dataset imports (31 new imports total).
+- [x] Inspect the supplied user dataset ACL inventory and declare matching non-recursive root permissions: users `0:0`/`755`, lc home `3001:3001`/`774`, basic POSIX entries only. Two permission imports included in the user-reported 33-import apply; no remote changes.
+- [ ] Capture full disk identifiers and pool properties before considering pool recreation; current definitions adopt the existing pool only.
 
 ## Stage 5: Add naming, routing, and management services
 

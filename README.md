@@ -30,10 +30,10 @@ flowchart TB
     subgraph nas["<b>TrueNAS</b> (OpenTofu)"]
         media["Media datasets"]
         mirrors["App config mirrors"]
-        backups["HAOS backups — planned"]
+        backups["HAOS backups"]
     end
 
-    ha -. Planned .-> backups
+    ha -->|Backups| backups
     services -->|NFS| media
     configs -->|Manual rsync| mirrors
 
@@ -44,7 +44,7 @@ flowchart TB
     style nas fill:transparent,stroke:#8b949e,stroke-width:1px
 ```
 
-The diagram shows the defined layout. Manual app-config backup and restore have worked (user-reported). HAOS backups, scheduled backups, and NAS snapshots remain pending; see [the inventory](docs/inventory.md) for detailed status.
+The diagram shows the defined layout. Manual app-config backup and restore have worked (user-reported). HAOS backup setup and a successful backup to TrueNAS are user-confirmed. HAOS automatic backups run weekly with three retained copies, plus occasional manual backups. HAOS recovery is accepted without restore testing (user decision); containers daily/14-day and books weekly/30-day snapshot tasks are created (local state); snapshot operation is user-confirmed (2026-11-13); see [the inventory](docs/inventory.md) for detailed status.
 
 Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the homelab inventory](docs/inventory.md).
 
