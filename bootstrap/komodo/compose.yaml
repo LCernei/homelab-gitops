@@ -73,7 +73,8 @@ services:
       PERIPHERY_CORE_ADDRESS: ws://core:9120
       PERIPHERY_CONNECT_AS: containers
       PERIPHERY_CORE_PUBLIC_KEYS: file:/config/keys/core.pub
-      PERIPHERY_ROOT_DIRECTORY: /home/debian/komodo
+      PERIPHERY_ROOT_DIRECTORY: /home/debian/bootstrap/komodo
+      PERIPHERY_REPO_DIR: /home/debian
       PERIPHERY_STATS_POLLING_RATE: 1-min
       PERIPHERY_CONTAINER_STATS_POLLING_RATE: 1-min
       TZ: Europe/Chisinau
@@ -85,4 +86,11 @@ services:
           create_host_path: false
       - /var/run/docker.sock:/var/run/docker.sock
       - /proc:/proc
-      - /home/debian/komodo:/home/debian/komodo
+      - /home/debian/bootstrap/komodo:/home/debian/bootstrap/komodo
+      # Mount the parent: Komodo's Clone action removes/recreates the checkout.
+      # A bind directly on the checkout would make its root a busy mountpoint.
+      - type: bind
+        source: /home/debian
+        target: /home/debian
+        bind:
+          create_host_path: false

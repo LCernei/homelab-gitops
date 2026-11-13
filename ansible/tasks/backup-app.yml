@@ -24,12 +24,17 @@
 - name: Recheck the NAS before creating destination folders
   ansible.builtin.include_tasks: verify-backup-mount.yml
 
-- name: Create the app destination as the NAS user
+- name: Create app and backup directories as UID and GID 1000
   become_user: "{{ containers_backup_user }}"
   ansible.builtin.file:
-    path: "{{ containers_backup_mount }}/{{ backup_source.item.name }}/{{ backup_source.item.folder }}"
+    path: "{{ item }}"
     state: directory
+    owner: '1000'
+    group: '1000'
     mode: '0700'
+  loop:
+    - "{{ containers_backup_mount }}/{{ backup_source.item.name }}"
+    - "{{ containers_backup_mount }}/{{ backup_source.item.name }}/{{ backup_source.item.folder }}"
 
 - name: Copy consistent app state and restore running containers
   block:
@@ -55,7 +60,7 @@
         argv: >-
           {{ ['rsync', '--archive', '--no-owner', '--no-group', '--delete-delay', '--delete-excluded', '--quiet']
              + (backup_source.item.excludes | default([]) | map('regex_replace', '^', '--exclude=') | list)
-             + ['--', containers_repo_path ~ '/containers/' ~ backup_source.item.name ~ '/' ~ backup_source.item.folder ~ '/',
+             + ['--', backup_source.item.source ~ '/',
                 containers_backup_mount ~ '/' ~ backup_source.item.name ~ '/' ~ backup_source.item.folder ~ '/'] }}
       # Failure messages can include filenames; report only success/failure.
       no_log: true

@@ -48,7 +48,8 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] After confirming a successful HAOS backup, consolidate the YAML storage inventory into `docs/inventory.md`, update references, and delete the redundant YAML inventory.
 - [x] Configure and run manual config mirrors to the existing NAS app folders (user-reported success 2026-11-12); exclude CWA ingest and regenerable caches.
 - [x] Implement the on-demand rsync mirror playbook and fix NFS mount verification for root squashing and layered automounts; user reported a successful run on 2026-11-12.
-- [ ] Verify optional Komodo key copies and dated database dumps.
+- [x] Include optional Komodo keys/existing database dumps and Dockge data from `/home/debian/bootstrap` in the NAS mirror; copy both manager definitions with the bootstrap playbook.
+- [ ] Verify the expanded bootstrap backup run, dated Komodo database dumps, and database recovery.
 - [x] Back up Ansible Vault and its password in Bitwarden (user-reported).
 - [x] Define requested snapshots only: containers daily at 03:00 / 14 days; books Sunday at 03:15 / 30 days, NAS timezone Europe/Chisinau. Creation is recorded in local state.
 - [x] Create the two snapshot tasks; local state confirms books ID 1 and containers ID 2. Retain recovery import blocks.
@@ -127,13 +128,17 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [ ] Decide whether the router can provide DNS overrides; if not, plan Technitium with a fallback resolver that remains available during container-host outages.
 - [ ] Deploy Technitium and add stable local DNS records for the PVE host, TrueNAS, Debian VM, HAOS, and selected services.
 - [ ] Choose and deploy a local reverse proxy for HTTPS host routing; keep PVE/TrueNAS admin endpoints LAN-only and validate service clients before restricting direct ports.
-- [x] Add a Komodo Core/MongoDB/Periphery Compose reference with Vault-backed initial credentials; it has not been deployed.
+- [x] Start Komodo Core/MongoDB/Periphery with Vault-backed credentials (user-reported); prepare the new standalone bootstrap/shared-checkout layout separately.
 - [ ] Add TrueCommand as a non-critical management dashboard after backups are configured; back up its persistent data and keep TrueNAS-native alerts enabled.
 - [ ] Decide between Pocket ID (OIDC/passkeys) and a broader IdP such as Authentik if SAML/LDAP are required; test backup and break-glass access before connecting important services.
 
 ## Stage 6: Move service deployment toward GitOps
 
-- [ ] Choose a CI/CD or GitOps deployment path for the Debian VM and document how secrets reach services without entering Git.
+- [x] Separate manager sources into `bootstrap/komodo` and `bootstrap/dockge`; update Ansible source paths, app discovery, runtime-data ignores, and setup/recovery documentation. VM runtime paths are unchanged.
+
+- [x] Choose a standalone Komodo bootstrap at `/home/debian/bootstrap/komodo` and one linked shared Repo at `/home/debian/homelab-gitops`; prepare Ansible bootstrap, app secrets, and backup source paths.
+- [x] Complete the standalone Komodo bootstrap/shared Repo migration and deploy linked app Stacks; user confirms all apps work (2026-11-14). MongoDB was reinitialized with user approval because no Komodo data needed preserving; this was not a database restore.
+- [ ] Run and verify the NAS config mirror from the migrated layout; verify optional Komodo keys and database dumps separately.
 - [x] Retain Dockge's Compose reference definition for now; no live service changes were made.
 - [ ] Before changing managed storage, confirm local state is present and complete; if lost, follow `docs/opentofu-state-recovery.md` before any apply.
 - [ ] Confirm the local OpenTofu state tracks `data/containers`, its UID/GID 1000 permissions, and its NFS share; review a user-run plan for unexpected changes.
@@ -142,7 +147,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Unmount the empty legacy export from Debian and remove its obsolete fstab entry; verify the new export and container-host mount dependencies remain active.
 - [x] Remove the empty legacy dataset and NFS share through the user-run TrueNAS OpenTofu apply; read-only check confirmed the dataset is absent.
 - [ ] Verify the new paths and data before restoring Compose services.
-- [ ] Migrate live stack definitions to the Git-driven workflow using `containers/` in a planned change; verify mounts and app data before and after.
+- [x] Deploy app Stacks from the shared Komodo-managed `containers/` checkout; user confirms all apps work (2026-11-14). Hardware transcoding and post-migration backups remain separate checks.
 - [x] Point CWA, Jellyfin, qBittorrent, and Komodo local state mounts at ignored directories beside their Compose files; one-shot Compose init services prepare app-owned paths, and Mongo initializes its database directory ownership.
 - [x] Add dynamic Ansible Vault delivery for Compose folders with `.env.example` files; the user reports Vault and its password are backed up in Bitwarden; per-service secret delivery has not been separately confirmed.
 - [x] Split Ansible host management and Compose app configuration into separate playbooks; the app playbook prepares secrets but does not deploy stacks.

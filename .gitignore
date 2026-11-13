@@ -19,6 +19,13 @@ ansible/vault/*.yml
 !/containers/*/compose.yaml
 !/containers/*/.env.example
 
+# Under bootstrap/, use the same allow-list to exclude manager runtime data.
+/bootstrap/*
+!/bootstrap/*/
+/bootstrap/*/*
+!/bootstrap/*/compose.yaml
+!/bootstrap/*/.env.example
+
 # Never commit a plaintext TrueNAS configuration export
 truenas/*.db
 truenas/*.tar

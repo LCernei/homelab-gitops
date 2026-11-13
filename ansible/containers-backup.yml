@@ -4,28 +4,42 @@
   become: true
   gather_facts: false
   vars_files:
+    - vars/containers.yml
     - vars/nas.yml
   vars:
     ansible_user: debian
     ansible_python_interpreter: /usr/bin/python3
-    containers_repo_path: /home/debian/homelab-gitops
     containers_backup_mount: /mnt/data/containers
     containers_backup_export: /mnt/data/containers
     containers_backup_user: debian
     containers_backup_apps:
       - name: cwa
         folder: config
+        source: "{{ containers_repo_path }}/containers/cwa/config"
         containers: [calibre-web-automated]
       - name: jellyfin
         folder: config
+        source: "{{ containers_repo_path }}/containers/jellyfin/config"
         containers: [jellyfin]
         excludes: [data/trickplay/]
       - name: qbittorrent
         folder: config
+        source: "{{ containers_repo_path }}/containers/qbittorrent/config"
         containers: [qbittorrent]
       - name: komodo
         folder: keys
+        source: "{{ containers_bootstrap_path }}/komodo/keys"
         containers: [komodo-core, komodo-periphery]
+        optional: true
+      - name: komodo
+        folder: backups
+        source: "{{ containers_bootstrap_path }}/komodo/backups"
+        containers: [komodo-core]
+        optional: true
+      - name: dockge
+        folder: data
+        source: "{{ containers_bootstrap_path }}/dockge/data"
+        containers: [dockge]
         optional: true
 
   tasks:
@@ -44,7 +58,7 @@
 
     - name: Inspect local source folders
       ansible.builtin.stat:
-        path: "{{ containers_repo_path }}/containers/{{ item.name }}/{{ item.folder }}"
+        path: "{{ item.source }}"
         follow: false
       loop: "{{ containers_backup_apps }}"
       loop_control:

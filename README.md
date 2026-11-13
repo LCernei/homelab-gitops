@@ -1,6 +1,6 @@
 # homelab-gitops
 
-Infrastructure, service definitions, and recovery notes for the homelab. OpenTofu manages selected Proxmox and TrueNAS resources; Ansible configures the Debian container host, delivers Compose secrets, and runs manual app-config backups. Git-driven Compose deployment is still planned.
+Infrastructure, service definitions, and recovery notes for the homelab. OpenTofu manages selected Proxmox and TrueNAS resources; Ansible configures the Debian container host, prepares a standalone Komodo bootstrap, delivers Compose secrets, and runs manual app-config backups. Komodo deploys app Stacks from one shared checkout; the user confirms the migrated apps work.
 
 ## Architecture
 
@@ -50,16 +50,18 @@ Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the h
 
 ## Layout
 
-- `containers/` — Compose definitions for the selected services.
+- `bootstrap/` — Komodo bootstrap and the retained Dockge reference Compose definitions.
+- `containers/` — Compose definitions for application Stacks.
 - `ansible/` — Debian host configuration, NAS startup guard, Vault-backed Compose environment files, and manual rsync config mirrors.
 - `docs/` — recovery notes, backup design, and outstanding tasks.
 - `AGENTS.md` — repository-specific instructions and safe validation guidance for coding agents.
 - `docs/inventory.md` — current hosts, services, storage dependencies, and source-of-truth status.
 - `docs/hardware.md` — observed Proxmox and TrueNAS server models, memory, storage, and PCI devices.
+- `docs/komodo-layout.md` — standalone bootstrap, shared repository checkout, Stack settings, and user-operated migration.
 - `docs/roadmap.md` — planned DNS, reverse-proxy, identity, TrueCommand, GitOps, and recovery direction.
 - `proxmox/tofu/` — Proxmox VM, bootstrap-file, and storage definitions, with retained import blocks.
 - `truenas/tofu/` — TrueNAS dataset, permission, and NFS share definitions, with retained import blocks.
 
-Compose definitions support manual deployment and recovery; automatic deployment from Git is not configured. Secrets, runtime service data, and OpenTofu state stay outside Git. Lost OpenTofu state is recovered by [re-importing surviving live resources](docs/opentofu-state-recovery.md).
+Compose definitions support manual deployment and recovery. Komodo-managed app deployment from the shared checkout is working (user-confirmed); automatic deployment on Git changes is not confirmed. Secrets, runtime service data, and OpenTofu state stay outside Git. Lost OpenTofu state is recovered by [re-importing surviving live resources](docs/opentofu-state-recovery.md).
 
 See [TASKS.md](TASKS.md) for the current work list, [the roadmap](docs/roadmap.md), [the recovery guide](docs/recovery.md), and [the backup plan](docs/backups.md).

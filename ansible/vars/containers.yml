@@ -1,0 +1,4 @@
+# Runtime paths on the Debian VM. The Ansible controller keeps its own checkout.
+containers_bootstrap_path: /home/debian/bootstrap
+containers_repo_path: /home/debian/homelab-gitops
+containers_vault_file: "{{ playbook_dir }}/vault/containers-secrets.yml"

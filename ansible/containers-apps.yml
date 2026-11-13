@@ -2,11 +2,11 @@
 - name: Prepare Compose app configuration
   hosts: all
   become: true
+  vars_files:
+    - vars/containers.yml
   vars:
     ansible_user: debian
     ansible_python_interpreter: /usr/bin/python3
-    containers_repo_path: /home/debian/homelab-gitops
-    containers_vault_file: "{{ playbook_dir }}/vault/containers-secrets.yml"
     containers_vault: {}
     containers_ingress_network: ingress
 
@@ -53,6 +53,7 @@
       ansible.builtin.include_vars:
         file: "{{ containers_vault_file }}"
         name: containers_vault
+      no_log: true
       when: containers_vault_file_stat.stat.exists
 
     - name: Check for the containers directory in the VM checkout
@@ -67,8 +68,9 @@
           - containers_directory.stat.exists
           - containers_directory.stat.isdir
         fail_msg: >-
-          Clone the repository to {{ containers_repo_path }} on the containers VM
-          before running Ansible Vault secret delivery.
+          Run containers-bootstrap.yml to prepare the bootstrap tools, then use your
+          deployment manager to clone the shared repository to {{ containers_repo_path }}
+          before preparing app secrets.
       when: containers_vault_file_stat.stat.exists
 
     - name: Report that Compose secret delivery is not configured yet
@@ -97,59 +99,16 @@
       register: containers_env_examples_stat
       when: containers_vault_file_stat.stat.exists
 
-    - name: Read each available environment example
-      ansible.builtin.slurp:
-        src: "{{ item.path | dirname }}/.env.example"
-      loop: >-
-        {{ containers_env_examples_stat.results | default([])
-           | selectattr('stat.exists') | map(attribute='item') | list }}
-      loop_control:
-        label: "{{ item.path | dirname | basename }}"
-      register: containers_env_examples
-      when: containers_vault_file_stat.stat.exists
-
-    - name: Require Vault entries for Compose folders with an environment example
-      ansible.builtin.assert:
-        that:
-          - "(item.item.path | dirname | basename) in (containers_vault.containers_secrets | default({}))"
-          - >-
-            (containers_vault.containers_secrets | default({})).get(item.item.path | dirname | basename, {}) | length > 0
-        fail_msg: >-
-          Add at least one environment entry to containers_secrets.{{ item.item.path | dirname | basename }}
-          in the encrypted Vault file.
-      loop: "{{ containers_env_examples.results | default([]) }}"
-      loop_control:
-        label: "{{ item.item.path | dirname | basename }}"
-      when: containers_vault_file_stat.stat.exists
-
-    - name: Require every active example key in its Vault mapping
-      ansible.builtin.assert:
-        that:
-          - >-
-            (item.content | b64decode | regex_findall('(?m)^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*='))
-            | difference((containers_vault.containers_secrets | default({})).get(item.item.path | dirname | basename, {}).keys() | list)
-            | length == 0
-        fail_msg: >-
-          Every uncommented KEY= entry in {{ item.item.path | dirname | basename }}/.env.example
-          must have a matching key in its encrypted Vault mapping.
-      loop: "{{ containers_env_examples.results | default([]) }}"
-      loop_control:
-        label: "{{ item.item.path | dirname | basename }}"
-      when: containers_vault_file_stat.stat.exists
-
-    - name: Write ignored Compose environment files from Vault
-      ansible.builtin.template:
-        src: templates/compose.env.j2
-        dest: "{{ item.path | dirname }}/.env"
-        owner: debian
-        group: debian
-        mode: '0600'
+    - name: Prepare each app's environment from Vault
+      ansible.builtin.include_tasks: tasks/compose-env.yml
       vars:
-        env_values: "{{ containers_vault.containers_secrets[item.path | dirname | basename] }}"
+        compose_env_service: "{{ compose_env_entry.item.path | dirname | basename }}"
+        compose_env_directory: "{{ compose_env_entry.item.path | dirname }}"
+        compose_env_example: "{{ compose_env_entry.item.path | dirname }}/.env.example"
       loop: >-
         {{ containers_env_examples_stat.results | default([])
-           | selectattr('stat.exists') | map(attribute='item') | list }}
+           | selectattr('stat.exists') | list }}
       loop_control:
-        label: "{{ item.path | dirname | basename }} environment file"
-      no_log: true
+        loop_var: compose_env_entry
+        label: "{{ compose_env_entry.item.path | dirname | basename }}"
       when: containers_vault_file_stat.stat.exists
