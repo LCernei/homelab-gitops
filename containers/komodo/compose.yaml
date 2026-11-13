@@ -2,10 +2,11 @@ name: komodo
 services:
   init-permissions:
     image: alpine:latest
-    command: ["sh", "-c", "chown -R 1000:1000 /keys && chmod 700 /keys"]
+    command: ["sh", "-c", "chown -R 1000:1000 /keys && chmod 700 /keys && chown 1000:1000 /backups && chmod 770 /backups"]
     network_mode: none
     volumes:
       - ./keys:/keys
+      - ./backups:/backups
 
   mongo:
     image: mongo
@@ -55,7 +56,11 @@ services:
         target: /config/keys
         bind:
           create_host_path: false
-      - /mnt/data/containers/komodo/backups:/backups
+      - type: bind
+        source: ./backups
+        target: /backups
+        bind:
+          create_host_path: false
 
   periphery:
     image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
