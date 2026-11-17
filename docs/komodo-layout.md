@@ -102,6 +102,7 @@ For each app Stack, select Server `containers`, link the existing Repo `homelab-
 | `jellyfin` | `containers/jellyfin` | `compose.yaml` | `jellyfin` | `init-permissions` |
 | `qbittorrent` | `containers/qbittorrent` | `compose.yaml` | `qbittorrent` | `init-permissions` |
 | `newt` | `containers/newt` | `compose.yaml` | Match the existing Compose project | None |
+| `trek` | `containers/trek` | `compose.yaml` | `trek` | `init-permissions` |
 
 Keep the Stack's Environment field empty so Komodo does not replace Ansible's `.env`; leave the environment file path at `.env`. If using Additional Env Files, do not duplicate `.env` there. Repo-level Environment, On Clone, and On Pull hooks are not relied upon for secret delivery. Keep Reclone disabled and automatic image updates disabled initially. Do not add a second Git-managed Komodo Stack; its Compose file in the checkout is the bootstrap source.
 

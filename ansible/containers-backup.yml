@@ -26,6 +26,11 @@
         folder: config
         source: "{{ containers_repo_path }}/containers/qbittorrent/config"
         containers: [qbittorrent]
+      - name: trek
+        folder: state
+        source: "{{ containers_repo_path }}/containers/trek/state"
+        containers: [trek]
+        optional: true
       - name: komodo
         folder: keys
         source: "{{ containers_bootstrap_path }}/komodo/keys"

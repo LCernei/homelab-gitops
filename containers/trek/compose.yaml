@@ -1,0 +1,64 @@
+name: trek
+services:
+  init-permissions:
+    image: alpine:latest
+    command: ["sh", "-c", "chown -R 1000:1000 /data /uploads"]
+    network_mode: none
+    volumes:
+      - ./state/data:/data
+      - ./state/uploads:/uploads
+
+  trek:
+    image: mauriceboe/trek:latest
+    container_name: trek
+    restart: unless-stopped
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - KILL
+    tmpfs:
+      - /tmp:noexec,nosuid,size=128m
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in the ignored .env file}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in the ignored .env file}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in the ignored .env file}
+      TZ: Europe/Chisinau
+      LOG_LEVEL: info
+      FORCE_HTTPS: "true"
+      TRUST_PROXY: "1"
+    volumes:
+      - ./state/data:/app/data
+      - ./state/uploads:/app/uploads
+    networks:
+      - default
+      - ingress
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:$${PORT:-3000}/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+networks:
+  default: {}
+  ingress:
+    external: true
+    name: ingress

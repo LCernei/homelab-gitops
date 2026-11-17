@@ -1,0 +1,39 @@
+# Pangolin remote access
+
+This page records a read-only inspection of the Pangolin host on 2026-11-14. Host addresses, public hostnames, and email addresses are omitted. Credentials and runtime state remain outside Git. The live Compose project is `/opt/pangolin` and is not currently managed from this repository.
+
+## Observed deployment
+
+The Compose project is named `pangolin` and has three services:
+
+| Service | Image observed in Compose | Purpose and persistent paths |
+|---|---|---|
+| `pangolin` | `docker.io/fosrl/pangolin:1.26.0` | Application; `./config` mounted at `/app/config`; Compose health check queries the local API. |
+| `gerbil` | `docker.io/fosrl/gerbil:1.6.0` | Tunnel and public entrypoint; uses `./config` for its generated key. Adds `NET_ADMIN` and `SYS_MODULE`. |
+| `traefik` | `docker.io/traefik:v3.7.19` | HTTP routing and ACME; shares Gerbil's network namespace and reads `./config/traefik` plus `./config/letsencrypt`. |
+
+The project defines bridge network `pangolin_frontend`. Gerbil publishes TCP 80/443 and UDP 443, plus UDP 51820 and 21820, on all host interfaces. Pangolin has a 2 GiB memory limit and 512 MiB reservation. The Compose restart policy is `unless-stopped`. At inspection, all three containers were running; this does not establish external reachability, health-check success, or tunnel operation.
+
+Configuration uses a Pangolin dashboard hostname and a base domain; both are omitted here. Traefik routes dashboard, API, and WebSocket traffic to Pangolin on its internal ports, redirects HTTP to HTTPS, and requests certificates from Let's Encrypt. It also loads the Badger plugin. The application uses SQLite at `config/db/db.sqlite`; GeoLite2 databases are stored in `config/`.
+
+## Recovery scope
+
+The live configuration and application state are in `/opt/pangolin/config`, alongside `/opt/pangolin/docker-compose.yml`. The directory also contains `privateConfig.yml`; its contents were not recorded. Preserve the entire directory as a protected backup, including SQLite, generated keys, and ACME state. Do not commit or paste `config/key`, `config/privateConfig.yml`, `config/letsencrypt/acme.json`, `config/db/db.sqlite`, or other secret-bearing files into Git or tickets. The tracked documentation intentionally records paths and non-secret settings only.
+
+The existing Ansible Vault example has a `PANGOLIN_ENDPOINT` placeholder used by the Newt client; the live deployment's exact secret-delivery path was not inspected. Confirm that the Vault value and its password are backed up before relying on Newt recovery.
+
+## Improvement ideas
+
+These are review items, not changes made to the live stack:
+
+- Review `api.insecure: true` in Traefik. The Compose file does not publish port 8080 directly, but the setting enables Traefik's unauthenticated dashboard/API listener inside the shared Gerbil network namespace. Disable it or use a protected dashboard route if operationally needed.
+- Review `serversTransport.insecureSkipVerify: true`. It disables certificate verification for TLS upstreams; remove it unless a documented backend requires that exception.
+- Confirm whether Pangolin's `allow_raw_resources: true` is needed, and restrict it if not. Review signup and email-verification policy against the intended invitation model; those flags are present in the live config, but their effective values were not recorded here.
+- Review the `SYS_MODULE` capability for Gerbil and drop any capability not required by the deployed version and tunnel mode. Keep the port mappings and network behavior unchanged until that is verified.
+- Confirm `/opt/pangolin/config` has restrictive ownership and permissions, and add a protected, tested backup/restore procedure for the SQLite database, key, ACME state, and configuration. Current container-config mirror procedures do not cover this host.
+- Add monitoring for container health, certificate renewal, disk use, and tunnel reachability. The observed status command showed containers as running, not their health or end-to-end availability.
+- Record the external firewall/provider rules and a recovery method for this host. The Compose port bindings listen on all interfaces; the upstream firewall policy was not inspected.
+
+## Not verified
+
+No SSH/service changes were made. This inspection did not check host firewall rules, provider firewall rules, Docker health details, backups, filesystem permissions, authentication policy effectiveness, certificate expiry, database consistency, or restore behavior.
