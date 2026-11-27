@@ -12,7 +12,7 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 | `containers_vm.tf` | NixOS containers VM 200 (Debian cloud image as the nixos-anywhere bootstrap) |
 | `network.tf` | Reads `homelab-secrets/network.json` (addresses, MACs) |
 
-Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve`). Everything else is created.
+Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve` and its ACL). Everything else is created.
 
 ## Inputs
 
@@ -43,7 +43,7 @@ Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr
      -target=proxmox_hardware_mapping_pci.igpu -target=proxmox_hardware_mapping_usb.haos_radio'
    ```
 
-   Expect 4 imports and only additions or in-place updates of the imported objects (`local` gains `import`/`snippets`). Stop on any replacement, or on a change to the `vmbr0` address, gateway or ports: a wrong bridge setting cuts off the host. If an APT repository resource fails, check the real file paths with `ls /etc/apt/sources.list.d/` and fix `host.tf`. Then `tofu apply host.tfplan`.
+   Expect 5 imports and only additions or in-place updates of the imported objects (`local` gains `import`/`snippets`). Stop on any replacement, or on a change to the `vmbr0` address, gateway or ports: a wrong bridge setting cuts off the host. If an APT repository resource fails, check the real file paths with `ls /etc/apt/sources.list.d/` and fix `host.tf`. Then `tofu apply host.tfplan`.
 4. **HAOS VM 201.** Download the HAOS image for KVM (`haos_ova-<version>.qcow2.xz`) from the [HAOS releases](https://github.com/home-assistant/operating-system/releases) and decompress it, for example `xz -dk haos_ova-<version>.qcow2.xz`. Set `TF_VAR_haos_image_path` to the `.qcow2`, then plan with `-target=proxmox_virtual_environment_vm.haos`. Expect two additions (image, VM). Apply, open `http://<haos-address>:8123`, and restore the latest backup from TrueNAS. Then unset `TF_VAR_haos_image_path`. The next plan removes only the uploaded image.
 5. **Containers VM 200.** Plan the rest without `-target`. Review it, then follow [NixOS plan Phase 3](../../docs/nixos-containers-plan.md).
 6. A final plan without `-target` must show no changes.

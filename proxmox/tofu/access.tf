@@ -1,5 +1,5 @@
 # OpenTofu's own API user. proxmox/install/first-boot.sh creates the user, the ACL and
-# the token before OpenTofu can run; this file adopts the user and declares the ACL.
+# the token before OpenTofu can run; this file adopts the user and the ACL.
 #
 # Administrator on / rather than a scoped role: managing users, ACLs, storage, network
 # and APT needs Permissions.Modify and Sys.Modify, which already amount to full access.
@@ -14,6 +14,11 @@ import {
   id = "tofu@pve"
 }
 
+import {
+  to = proxmox_acl.tofu_admin
+  id = "/?tofu@pve?Administrator"
+}
+
 # --- Desired state ---
 
 resource "proxmox_virtual_environment_user" "tofu" {
@@ -26,7 +31,6 @@ resource "proxmox_virtual_environment_user" "tofu" {
   }
 }
 
-# PVE's ACL update is idempotent, so declaring the ACL first-boot.sh set needs no import.
 resource "proxmox_acl" "tofu_admin" {
   path      = "/"
   user_id   = proxmox_virtual_environment_user.tofu.user_id

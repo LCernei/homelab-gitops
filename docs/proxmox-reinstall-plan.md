@@ -26,6 +26,7 @@ From the docs and a read-only capture on 2026-11-27:
 
 - Node `gmktecpve`, PVE 9.2.3, kernel `7.0.6-2-pve`, UEFI, systemd-boot on ext4 + LVM: switched from GRUB by hand after install with tweaks from the Proxmox forums (user-reported 2026-11-27; steps not recorded). The reinstall gets systemd-boot from the installer instead (ZFS root).
 - Single NVMe `CT500T500SSD8` (500 GB). Current layout: ext4 root on LVM, `local` at `/var/lib/vz`, `local-lvm` thin pool `pve/data`.
+- NICs: wired Intel I226-V (`igc`, `enp3s0`; the old host had it pinned as `nic0`) and Wi-Fi (`wlp1s0`, unused). Seen in the installer on 2026-11-27.
 - Network: `vmbr0` on `nic0`, `<pve-address>/24`, gateway `<gateway>`. DNS server `<gateway>` (the router; verified 2026-11-27).
 - iGPU mapping `iGPU`: now declared in [`proxmox/tofu/hardware_mappings.tf`](../proxmox/tofu/hardware_mappings.tf). No IOMMU cmdline or vfio overrides were present; PVE binds `vfio-pci` at VM start.
 - HAOS USB: raw `usb0: host=1a86:55d4` (no USB mapping). Plan: declare a USB mapping and use it.
@@ -89,12 +90,13 @@ proxmox/
 - [ ] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script.
 
 ### Phase 2: Reinstall (authorized downtime: HAOS and all apps offline)
-- [ ] Shut down guests; boot the prepared ISO; let the unattended install finish.
-- [ ] Verify SSH with the key and the web UI; confirm first-boot created the OpenTofu token; copy it into `proxmox.yaml` and delete `/root/tofu-token.json`.
-- [ ] `tofu plan` with fresh state: expect only additions; review, then apply host config and the PCI/USB mappings.
+- [x] Shut down guests; boot the prepared ISO; let the unattended install finish (2026-11-27, PVE 9.3-1, second attempt).
+- [x] Verify SSH with the key and the web UI; confirm first-boot created the OpenTofu token; copy it into `proxmox.yaml` and delete `/root/tofu-token.json` (2026-11-27; old host keys removed from the laptop's `known_hosts`).
+- [x] `tofu plan` with fresh state: expect only additions; review, then apply host config and the PCI/USB mappings (2026-11-27, user-run, `TF_VAR_proxmox_insecure=true`). First plan would have moved `vmbr0` to a nonexistent `nic0`: not applied, fixed to `enp3s0`. Apply: 4 imported, 8 added, 1 changed, then the ACL create failed (it exists); added an ACL import, second apply 1 imported. Host layer now matches the config.
 
 ### Phase 3: Restore guests
-- [ ] Apply HAOS VM 201; complete onboarding by restoring the latest backup from TrueNAS; verify the USB dongle and integrations.
+- [x] Apply HAOS VM 201 (2026-11-27: HAOS 18.4 image uploaded and VM created, 2 added; image removed afterwards, 1 destroyed); complete onboarding by restoring the latest backup from TrueNAS; verify the USB dongle and integrations.
+  - Restored 2026-11-27 from the NAS backup (throwaway onboarding user, then network storage `homeassistant` and a restore of everything). Dongle passthrough works (`/dev/ttyACM0`, SONOFF Dongle Plus V2). Zigbee2MQTT found the dongle's network didn't match its config and re-formed it from `coordinator_backup.json`; afterwards every send failed (`Delivery failed`). Power-cycling a bulb made it rejoin and work. **On the next HAOS restore, expect this: power-cycle mains Zigbee devices; battery devices rejoin on wake or need a button press.**
 - [ ] Apply VM 200 and continue with NixOS plan Phase 3 (install, restore app data from `/mnt/data/containers`, Komodo, apps).
 
 ### Phase 4: Verification
@@ -109,6 +111,11 @@ proxmox/
 
 - APT resources: `host.tf` assumes PVE 9's deb822 files `/etc/apt/sources.list.d/pve-enterprise.sources` and `ceph.sources`, entry index 0.
 - `proxmox_virtual_environment_file` with `content_type = "import"` for the HAOS upload (validated against the schema, not yet run).
-- `proxmox-boot-tool status` reports systemd-boot, and `arc_summary` shows the 2 GiB ARC cap.
-- The NIC is named `nic0` without a pinning section in the answer file (PVE 9 default).
+- [x] `proxmox-boot-tool status` reports `uefi` (systemd-boot), kernel `7.0.14-30-pve`; `zfs_arc_max` is 2147483648 (2 GiB). Checked 2026-11-27.
+- ~~The wired NIC is named `nic0`~~: wrong. The 9.3 install kept `enp3s0` (first host plan, 2026-11-27); `host.tf` now uses `enp3s0`.
+
+## Install attempts
+
+- 2026-11-27, 1st: aborted at network setup, `no filter defined` (a static `[network]` needs a NIC filter). Fixed with `filter.ID_NET_DRIVER = "igc"`. Nothing was written to the NVMe (the installer stops before partitioning).
+- 2026-11-27, 2nd: succeeded. SSH as root with the laptop key works; `first-boot.sh` created the token.
 - The first-boot hook output location; `first-boot.sh` assumes `pvesh`/`pveum` work at `ordering = "fully-up"`.

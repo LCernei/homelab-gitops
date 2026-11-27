@@ -23,8 +23,11 @@ source = "from-answer"
 cidr = "@PVE_CIDR@"
 gateway = "@GATEWAY@"
 dns = "@DNS_SERVER@"
-# Single onboard NIC (Intel I226-V). Without pinning config PVE 9 names it nic0,
-# which is what vmbr0 uses (proxmox/tofu/host.tf).
+# Required with source = "from-answer". The host has wired Intel I226-V (enp3s0 in
+# the installer) and Wi-Fi (wlp1s0); match the wired port by its driver, so no MAC
+# is needed here. Without a pinning section it keeps the name enp3s0, which is what
+# vmbr0 uses (proxmox/tofu/host.tf).
+filter.ID_NET_DRIVER = "igc"
 
 [disk-setup]
 # ZFS root: on UEFI with Secure Boot off, the installer sets up systemd-boot

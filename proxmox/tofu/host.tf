@@ -45,13 +45,15 @@ resource "proxmox_virtual_environment_time" "node" {
   time_zone = "Europe/Chisinau"
 }
 
-# Management bridge on the single onboard NIC, static address (as on the old host).
+# Management bridge on the wired NIC, static address (as on the old host). The 9.3
+# installer kept the kernel name enp3s0 (no nic0 pinning without a pinning section
+# in answer.toml); the old host used nic0.
 resource "proxmox_network_linux_bridge" "vmbr0" {
   node_name = var.proxmox_node_name
   name      = "vmbr0"
   address   = "${local.network.pve_address}/${split("/", local.network.lan_cidr)[1]}"
   gateway   = local.network.gateway
-  ports     = ["nic0"]
+  ports     = ["enp3s0"]
   autostart = true
 
   lifecycle {

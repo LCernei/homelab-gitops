@@ -32,7 +32,7 @@ awk -v domain="${domain}" -v cidr="${pve_cidr}" -v gw="${gateway}" -v dns="${dns
 	  $0 = rep($0, "@DNS_SERVER@", dns); $0 = rep($0, "@ROOT_PASSWORD_HASH@", hash); print }
 ' "${here}/answer.toml" >"${answer}"
 
-if grep -q '@[A-Z_]*@' "${answer}"; then
+if grep -v '^[[:space:]]*#' "${answer}" | grep -q '@[A-Z_]*@'; then
     echo "unfilled placeholder in ${answer}" >&2
     exit 1
 fi
