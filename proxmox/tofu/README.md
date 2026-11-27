@@ -10,7 +10,6 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 | `hardware_mappings.tf` | PCI mapping `iGPU` (VM 200) and USB mapping `haos-radio` (VM 201) |
 | `haos_vm.tf` | HAOS VM 201 and the one-time HAOS image upload |
 | `containers_vm.tf` | NixOS containers VM 200 (Debian cloud image as the nixos-anywhere bootstrap) |
-| `backups.tf` | PBS storage and nightly backup job; nothing is created while `pbs` is null |
 | `network.tf` | Reads `homelab-secrets/network.json` (addresses, MACs) |
 
 Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve`). Everything else is created.
@@ -18,7 +17,7 @@ Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr
 ## Inputs
 
 - `../../../homelab-secrets/network.json` (sibling checkout; override with `TF_VAR_private_network_file`). The API endpoint defaults to `https://<pve_address>:8006/`.
-- `homelab-secrets/proxmox.yaml` (SOPS): `TF_VAR_proxmox_api_token` (`tofu@pve!tofu=<secret>`), later `TF_VAR_pbs_password`. Run OpenTofu through `sops exec-env` so secrets reach it only as environment variables:
+- `homelab-secrets/proxmox.yaml` (SOPS): `TF_VAR_proxmox_api_token` (`tofu@pve!tofu=<secret>`). Run OpenTofu through `sops exec-env` so secrets reach it only as environment variables:
 
   ```sh
   cd proxmox/tofu

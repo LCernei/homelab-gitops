@@ -8,7 +8,7 @@ Status: **planned** (2026-11-27). Runs together with the [Proxmox reinstall plan
 - Keep Komodo as the app deployment tool (for now); Nix manages the host and bootstraps Komodo.
 - Separate code from data: Compose files come from Git, app state lives on a dedicated data disk.
 - Make the repository public. Secrets live encrypted (SOPS + age) in a **separate private repository**.
-- Replace manual rsync mirrors with real backups (PBS for the VM, restic for app data).
+- Replace manual rsync mirrors with real backups (restic for app data; no whole-VM backups, the VM is rebuilt from the flake).
 - Pinned image versions with reviewed updates (Renovate).
 
 ## Decisions
@@ -24,7 +24,7 @@ Status: **planned** (2026-11-27). Runs together with the [Proxmox reinstall plan
 | Secrets | `sops-nix`; encrypted files in private repo `homelab-secrets`, consumed as a non-flake input |
 | App data | `/srv/appdata/<app>` on a second virtual disk (`scsi1`), ext4, label `appdata` |
 | Media | Unchanged NFSv4.2 mounts from TrueNAS under `/mnt/data/media/*` |
-| Backups | PBS for whole-VM backups; `services.restic.backups` of `/srv/appdata` to TrueNAS |
+| Backups | `services.restic.backups` of `/srv/appdata` to TrueNAS; no PBS (user decision 2026-11-27) |
 | Image updates | Pinned tags in Compose, Renovate PRs on the public repo |
 
 ## Target layout
@@ -108,7 +108,7 @@ For CWA, Jellyfin, qBittorrent and Newt:
 
 ## Backups
 
-- **PBS:** install Proxmox Backup Server (decide: VM on TrueNAS, or PBS on the PVE host with a TrueNAS NFS datastore). Nightly backups of VM 200 and HAOS VM 201, with a pruning schedule.
+- **No PBS** (user decision 2026-11-27). VM 200 is rebuilt from the flake and restored from restic; HAOS from its own backups.
 - **restic:** `services.restic.backups.appdata` backs up `/srv/appdata` (excluding Jellyfin cache/Trickplay and CWA ingest) to a new TrueNAS dataset `data/backups/containers` (OpenTofu, `prevent_destroy`). The restic password lives in sops.
 - **Komodo DB:** Komodo's scheduled database backup writes to `/srv/appdata/komodo/backups`; restic picks it up. Test a restore.
 - Retire `ansible/containers-backup.yml` and the rsync mirrors once restic restores have been tested.
@@ -185,7 +185,6 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 - [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
 
 ### Phase 4: Backups
-- [ ] Deploy PBS and schedule VM backups; test one file-level and one full-VM restore.
 - [ ] Enable restic; run, then test a restore of one app's config.
 - [ ] Verify Komodo DB dumps and a test restore.
 
@@ -198,7 +197,6 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 
 ## Open questions
 
-- Where to run PBS: see the [Proxmox reinstall plan](proxmox-reinstall-plan.md#decisions) (recommended: on TrueNAS).
 - How Komodo picks up merges: polling, a scheduled Procedure, or a webhook via Pangolin?
-- Should the data disk survive a `tofu destroy` of VM 200 (for example, a disk owned separately and attached by path), or are PBS/restic restores enough?
+- Should the data disk survive a `tofu destroy` of VM 200 (for example, a disk owned separately and attached by path), or are restic restores enough?
 - Should the `data/containers` dataset stay after migration, or be retired in favor of `data/backups/containers`?

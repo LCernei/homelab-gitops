@@ -14,7 +14,7 @@ Status: **planned** (2026-11-27). Nothing in this document is applied. The old h
 |---|---|---|
 | 1. Install | PVE automated installer, `proxmox/install/answer.toml` (prepared with `proxmox-auto-install-assistant`) | Disk and filesystem, hostname/FQDN, static network, timezone, keyboard, root password hash, root SSH keys |
 | 2. First boot | `[first-boot]` hook script in the ISO (`proxmox/install/first-boot.sh`) | Minimal bootstrap only: create the OpenTofu API user, ACL and token, then hand over. Kept tiny and idempotent. APT repos moved to OpenTofu (`host.tf`). |
-| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/time (`/etc/hosts` stays with the installer), `vmbr0`, storage (`local`, `local-zfs`, NFS/PBS), PCI/USB mappings, users/roles/ACLs, backup jobs |
+| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/time (`/etc/hosts` stays with the installer), `vmbr0`, storage (`local`, `local-zfs`), PCI/USB mappings, users/ACLs |
 | 4. Guests | OpenTofu `proxmox/tofu` | HAOS VM 201, containers VM 200 (see the NixOS plan) |
 | 5. Guest contents | HAOS backup restore; NixOS flake for VM 200 | Not part of the host |
 
@@ -35,15 +35,15 @@ From the docs and a read-only capture on 2026-11-27:
 
 | Topic | Decision |
 |---|---|
-| Filesystem / boot | **Single-disk ZFS (`raid0`), systemd-boot** (changed 2026-11-27, user: no GRUB). The installer uses systemd-boot via `proxmox-boot-tool` only for ZFS/Btrfs root on UEFI with Secure Boot off (user-confirmed off); ext4 + LVM always gets GRUB. ARC capped at 2 GiB (`zfs.arc-max`); guest disks are sparse zvols on `local-zfs`; no swap. Costs: more NVMe writes and RAM than LVM-thin. ZFS on one disk gives checksums and snapshots, not redundancy: VM safety still comes from PBS. |
+| Filesystem / boot | **Single-disk ZFS (`raid0`), systemd-boot** (changed 2026-11-27, user: no GRUB). The installer uses systemd-boot via `proxmox-boot-tool` only for ZFS/Btrfs root on UEFI with Secure Boot off (user-confirmed off); ext4 + LVM always gets GRUB. ARC capped at 2 GiB (`zfs.arc-max`); guest disks are sparse zvols on `local-zfs`; no swap. Costs: more NVMe writes and RAM than LVM-thin. ZFS on one disk gives checksums and snapshots, not redundancy: recovery comes from the guest-level backups (HAOS, restic, Komodo dumps) and the declarative rebuild. |
 | Install media | Answer file embedded in the ISO (`--fetch-from iso`); no answer server needed. `proxmox-auto-install-assistant` 9.2.5 from nixpkgs (in `devenv.nix`). |
 | Network | Static address from the answer file (as before), not DHCP: the API endpoint, SSH and the provider all depend on it before any DNS exists. |
 | Hostname | Node renamed `gmktecpve` → **`pve`**, FQDN `pve.<domain>`: a subdomain of a domain the user owns, kept in `homelab-secrets/network.json` (`domain`), not in this repo (user choice 2026-11-27). It allows split DNS and real Let's Encrypt certificates later. No DNS record exists yet: use the IP address until one does. The TLD is HSTS-preloaded, so browsers use HTTPS only for these names (plain-HTTP UIs such as HAOS `:8123` need the IP or a TLS proxy). |
-| Secrets | Root password hash, OpenTofu bootstrap/API token, PBS credentials in `homelab-secrets/proxmox.yaml` (SOPS). Injected with `sops exec-env … 'tofu apply'` as `TF_VAR_*`. The ISO is built locally and never committed. |
+| Secrets | Root password hash and OpenTofu API token in `homelab-secrets/proxmox.yaml` (SOPS). Injected with `sops exec-env … 'tofu apply'` as `TF_VAR_*`. The ISO is built locally and never committed. |
 | OpenTofu state | Start fresh after reinstall. Archive the old `terraform.tfstate` outside Git, then delete. Drop the import blocks for the old host. |
 | API access | Dedicated `tofu@pve` user + token `tofu@pve!tofu` (no privilege separation) with **Administrator on `/`**: managing users, ACLs, storage, network and APT needs `Permissions.Modify` and `Sys.Modify`, so a scoped role would not limit anything (changed 2026-11-27). `root@pam` only for the first-boot bootstrap and the provider's SSH upload path. |
 | HAOS | VM 201 declared in OpenTofu (OVMF/Q35, EFI disk without Secure Boot keys, serial socket, USB mapping `haos-radio`), disk imported from the official HAOS qcow2 image (decompressed on the laptop and uploaded by OpenTofu: PVE's download-url cannot decompress `.xz`), then the latest backup restored in the HA onboarding UI. |
-| PBS | Recommended: PBS as a VM/app on **TrueNAS**, so VM backups survive a PVE host loss. PVE gets it as `proxmox_storage_pbs` plus a nightly `backup_job`. (Resolves the open PBS question in the NixOS plan.) |
+| VM backups | **No PBS** (user decision 2026-11-27: not on TrueNAS, skipped). Whole-VM backups are not needed for recovery: the host and VM 200 are rebuilt from this repo, HAOS from its own backups on TrueNAS, app data from restic, Komodo from its dumps. A small `vzdump` to a TrueNAS NFS share stays possible later (`TASKS.md` Stage 3). |
 | Order vs. NixOS | Write the NixOS config (NixOS plan Phases 0–1) **before** wiping the host, so VM 200 comes back on NixOS directly. No interim Debian rebuild. |
 
 ## Repository changes
@@ -57,10 +57,9 @@ proxmox/
 │   └── README.md            # how to build the ISO and install
 └── tofu/
     ├── host.tf              # apt repos, dns, hosts, time, vmbr0
-    ├── storage.tf           # local, local-zfs (pbs in backups.tf)
+    ├── storage.tf           # local, local-zfs
     ├── hardware_mappings.tf # iGPU (done), HAOS USB dongle
     ├── access.tf            # tofu user, role, ACLs
-    ├── backups.tf           # PBS storage + job (off while var.pbs is null)
     ├── haos_vm.tf           # VM 201 + one-time image upload
     └── containers_vm.tf     # VM 200, NixOS (from the NixOS plan)
 ```
@@ -82,9 +81,9 @@ proxmox/
 
 ### Phase 1: Write the install and host definitions (repo only)
 - [x] `answer.toml` + `first-boot.sh` + `build-iso.sh`; [ISO build instructions](../proxmox/install/README.md) (2026-11-27). The build script reads addresses from `homelab-secrets/network.json` and the hash from `proxmox.yaml`. `validate-answer` (9.2.5) passed on the template with placeholder values; a real ISO has not been built.
-- [x] OpenTofu (2026-11-27): `host.tf`, `access.tf`, `storage.tf` (imports only for what the installer creates: `local`, `local-zfs`, `vmbr0`, plus `tofu@pve` from first-boot), USB mapping `haos-radio`, `backups.tf` (gated on `var.pbs`), `haos_vm.tf` (was `vms.tf`). [README](../proxmox/tofu/README.md) rewritten with the post-reinstall order (host → HAOS → VM 200).
+- [x] OpenTofu (2026-11-27): `host.tf`, `access.tf`, `storage.tf` (imports only for what the installer creates: `local`, `local-zfs`, `vmbr0`, plus `tofu@pve` from first-boot), USB mapping `haos-radio`, `haos_vm.tf` (was `vms.tf`). [README](../proxmox/tofu/README.md) rewritten with the post-reinstall order (host → HAOS → VM 200).
 - [x] Remove import blocks (VM 201 import dropped; VM 200 imports were removed earlier). The Debian cloud-image and snippet resources stay: VM 200 still boots them once as the nixos-anywhere bootstrap (NixOS plan Phase 5 decides).
-- [x] Add `proxmox.yaml` to `homelab-secrets` with `root_password_hash` (user, 2026-11-27; encrypted to the admin key). `TF_VAR_proxmox_api_token` is added after the install (Phase 2), `TF_VAR_pbs_password` with PBS (Phase 4).
+- [x] Add `proxmox.yaml` to `homelab-secrets` with `root_password_hash` (user, 2026-11-27; encrypted to the admin key). `TF_VAR_proxmox_api_token` is added after the install (Phase 2).
 - [x] `tofu fmt -check`, `tofu validate` (2026-11-27, provider 0.121.0, no warnings).
 - [x] Delete the old host's `proxmox/tofu/terraform.tfstate*` (2026-11-27, user decision: not archived; the old host is wiped). `truenas/tofu` state is untouched.
 - [ ] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script.
@@ -98,14 +97,13 @@ proxmox/
 - [ ] Apply HAOS VM 201; complete onboarding by restoring the latest backup from TrueNAS; verify the USB dongle and integrations.
 - [ ] Apply VM 200 and continue with NixOS plan Phase 3 (install, restore app data from `/mnt/data/containers`, Komodo, apps).
 
-### Phase 4: Backups and verification
-- [ ] PBS on TrueNAS, PVE storage + nightly job; test a file-level and a full-VM restore.
+### Phase 4: Verification
+- [ ] Test the recovery path once: HAOS restore (Phase 3), a restic restore of one app (NixOS plan Phase 4).
 - [ ] Update `docs/recovery.md` to the new flow: ISO → `tofu apply` → guest restores. Remove obsolete status notes.
 
 ## Open questions
 
-- PBS placement: TrueNAS (recommended) or a VM on PVE with an NFS datastore? `backups.tf` takes either through `var.pbs`.
-- Resolved 2026-11-27: static address (see Decisions); `proxmox-auto-install-assistant` is in nixpkgs; `download_file` supports only gz/lzo/zst/bz2, so the HAOS image is pre-decompressed.
+- Resolved 2026-11-27: no PBS (see Decisions); static address; `proxmox-auto-install-assistant` is in nixpkgs; `download_file` supports only gz/lzo/zst/bz2, so the HAOS image is pre-decompressed.
 
 ## To check after the reinstall
 
