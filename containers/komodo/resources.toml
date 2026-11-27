@@ -1,0 +1,59 @@
+# Komodo Resource Sync: the Repo, app Stacks, and this sync itself.
+# Create the sync once in the UI (Syncs → New, name "homelab-gitops"), with repo
+# LCernei/homelab-gitops, branch master, resource path containers/komodo/resources.toml.
+# Komodo itself (containers/komodo) is started by NixOS, and Dockge is a reference only:
+# neither gets a Stack here.
+# Field names: client/core/rs/src/entities/{repo,stack,sync}.rs at Komodo v2.3.4.
+
+[[resource_sync]]
+name = "homelab-gitops"
+description = "Declares the Repo and app Stacks from this file."
+[resource_sync.config]
+repo = "LCernei/homelab-gitops"
+branch = "master"
+resource_path = ["containers/komodo/resources.toml"]
+# Removing a Stack from this file does not delete it in Komodo; do that by hand.
+delete = false
+
+# One clone on the host, shared by all Stacks: /srv/komodo/repos/homelab-gitops.
+[[repo]]
+name = "homelab-gitops"
+[repo.config]
+server = "containers"
+repo = "LCernei/homelab-gitops"
+branch = "master"
+
+# App secrets come from /run/compose-env/<app>.env (sops-nix), referenced by absolute
+# path in each Compose file, so the Stacks set no `environment`.
+
+[[stack]]
+name = "cwa"
+deploy = true
+[stack.config]
+server = "containers"
+linked_repo = "homelab-gitops"
+run_directory = "containers/cwa"
+
+[[stack]]
+name = "jellyfin"
+deploy = true
+[stack.config]
+server = "containers"
+linked_repo = "homelab-gitops"
+run_directory = "containers/jellyfin"
+
+[[stack]]
+name = "qbittorrent"
+deploy = true
+[stack.config]
+server = "containers"
+linked_repo = "homelab-gitops"
+run_directory = "containers/qbittorrent"
+
+[[stack]]
+name = "newt"
+deploy = true
+[stack.config]
+server = "containers"
+linked_repo = "homelab-gitops"
+run_directory = "containers/newt"

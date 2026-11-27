@@ -183,6 +183,7 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 - [x] Install with `nixos-anywhere --flake .#containers --extra-files <host key>` (user-run, 2026-11-28). Host key matches `bootstrap.yaml`; no failed units; `/srv` mounted from `sdb` by label.
 - [x] Restore the app configs into `/srv/appdata/<app>`; check ownership `1000:1000` (2026-11-28, [commands](#restoring-app-configs)). CWA, Jellyfin and qBittorrent configs copied from `/mnt/data/containers`; a checksum rsync dry run then showed no differences, and every file is `1000:1000`. Not yet checked: whether the apps start with them. Komodo keys and old dumps were not copied (see below).
 - [ ] Start Komodo, connect the Repo, create the Stacks, deploy the apps; verify each app, Jellyfin hardware transcoding and Newt/Pangolin routes.
+  The Repo and Stacks are declared in [`containers/komodo/resources.toml`](../containers/komodo/resources.toml) (a Komodo Resource Sync, 2026-11-28). Create that sync once in the UI (name `homelab-gitops`, repo `LCernei/homelab-gitops`, branch `master`, resource path `containers/komodo/resources.toml`), then review and execute its pending changes. Later Stack changes are commits; Komodo's `km` CLI (inside `komodo-core`) can deploy, but cannot create resources. Not yet run.
 - [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
 
 #### Restoring app configs

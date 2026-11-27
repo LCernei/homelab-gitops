@@ -18,6 +18,8 @@ ansible/vault/*.yml
 /containers/*/*
 !/containers/*/compose.yaml
 !/containers/*/.env.example
+# Komodo Resource Sync declarations
+!/containers/komodo/resources.toml
 
 # Rendered Proxmox answer file and installer ISOs (contain the root password hash)
 proxmox/install/build/
