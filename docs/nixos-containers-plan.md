@@ -157,15 +157,24 @@ d=$(mktemp -d); install -d -m 755 "$d/etc/ssh"
 (cd ../homelab-secrets && sops decrypt --extract '["ssh_host_ed25519_key"]' bootstrap.yaml) > "$d/etc/ssh/ssh_host_ed25519_key"
 (cd ../homelab-secrets && sops decrypt --extract '["ssh_host_ed25519_key_pub"]' bootstrap.yaml) > "$d/etc/ssh/ssh_host_ed25519_key.pub"
 chmod 600 "$d/etc/ssh/ssh_host_ed25519_key"
-nixos-anywhere --flake .#containers --extra-files "$d" root@<containers-address>
+nixos-anywhere --flake .#containers --extra-files "$d" debian@<containers-address>
 shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 ```
 
 ### Phase 2: OpenTofu changes (plan reviewed, not applied)
-- [ ] Add the `scsi1` data disk and the SCSI controller change to `containers_vm.tf`.
-- [ ] Switch VM 200 to UEFI for systemd-boot: `bios = "ovmf"`, `machine = "q35"`, `efi_disk { datastore_id = "local-lvm", type = "4m", pre_enrolled_keys = false }` (Secure Boot off). Check the iGPU passthrough (`rombar`) still works under OVMF.
-- [ ] Add the `data/backups/containers` dataset + NFS share (restricted to the VM address) in `truenas/tofu`.
-- [ ] Review both plans; the VM change is expected to recreate VM 200 (confirm before applying).
+- [x] Add the `scsi1` data disk and the SCSI controller change to `containers_vm.tf` (2026-11-27): 50 GiB thin on `local-lvm`, `discard`/`ssd`/`iothread` on both disks, `virtio-scsi-single`.
+- [x] Switch VM 200 to UEFI for systemd-boot (2026-11-27): `bios = "ovmf"`, `machine = "q35"` (the old VM used the default `pc`), raw 4m `efi_disk` without pre-enrolled keys (Secure Boot off), `pcie = true` on the iGPU. Tags `containers`, `nixos`.
+- [x] Add the `data/backups/containers` dataset + NFS share in `truenas/tofu/containers_backup.tf` (2026-11-27): `1000:1000` mode `770`, export restricted to `containers_address`, all clients mapped to `homelab` (restic runs as root on the VM).
+- [x] TrueNAS plan reviewed and applied (user, 2026-11-27): 3 added, 0 changed, 0 destroyed; NFS share ID 11, import blocks added for recovery.
+- [ ] Proxmox plan: review after the host reinstall (fresh state). See [Phase 2 notes](#phase-2-notes).
+
+#### Phase 2 notes
+
+- **Import blocks removed** from `containers_vm.tf` (VM 200, cloud image, snippet): the file now targets the reinstalled host with fresh state, where none of them exist, and an import of a missing object fails the plan. `storage.tf` keeps its `local` import (that storage exists on a fresh install); its rewrite belongs to the [Proxmox reinstall plan](proxmox-reinstall-plan.md) Phase 1.
+- **Proxmox plan:** cannot run now (old host down, old state). After the reinstall, with fresh state, expect only creates: VM 200, the cloud image, the snippet. VM 200 is created, not replaced. Stop if anything else changes.
+- **TrueNAS:** applied 2026-11-27 (3 added). A fresh plan should now show no changes. The endpoint is an IP and the NAS certificate has no IP SAN, so local runs need `TF_VAR_truenas_insecure=true` (or a certificate that covers the endpoint). `homelab.backups.enable` stays off until Phase 4.
+- **To check in Phase 3:** the Debian cloud image boots under OVMF (it ships an ESP for UEFI); Jellyfin hardware transcoding with the iGPU on a q35 PCIe port and `rombar` (the guest PCI path and `/dev/dri` names will differ from the old `00:10.0`/`card1`; the Compose file maps all of `/dev/dri`).
+- **Install user:** cloud-init creates the `debian` user with sudo and the GitHub SSH keys, not root. Run `nixos-anywhere` against `debian@<containers-address>`; it uses sudo for the kexec.
 
 ### Phase 3: Migrate (requires authorization; downtime)
 - [x] Final config mirror to `/mnt/data/containers` (2026-11-27, done before the Proxmox reinstall).

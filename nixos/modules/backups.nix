@@ -1,6 +1,6 @@
 # restic backup of /srv/appdata to the TrueNAS dataset data/backups/containers.
-# Disabled until Phase 2 creates the dataset/share and the restic password is in
-# homelab-secrets/containers.yaml (restic/RESTIC_PASSWORD). See docs/nixos-containers-plan.md.
+# Disabled until Phase 4: the dataset/share exist (applied 2026-11-27); still needed is the
+# restic password in homelab-secrets/containers.yaml (restic/RESTIC_PASSWORD). See docs/nixos-containers-plan.md.
 {
   config,
   lib,

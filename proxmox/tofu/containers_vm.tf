@@ -1,18 +1,6 @@
-# --- Imports: existing objects to adopt when absent from state ---
-# Retained for state recovery; review the complete plan before any apply.
-
-import {
-  to = proxmox_download_file.debian13_cloud_image
-  id = "gmktecpve/local:import/debian-13-generic-amd64.qcow2"
-}
-import {
-  to = proxmox_virtual_environment_file.containers_cloud_init
-  id = "gmktecpve/local:snippets/debian13.yaml"
-}
-import {
-  to = proxmox_virtual_environment_vm.containers
-  id = "gmktecpve/200"
-}
+# No import blocks: this definition targets the reinstalled host with fresh
+# state, where VM 200, the cloud image and the snippet do not exist yet.
+# The old Debian VM (legacy BIOS, single disk) stays behind on the old host.
 
 # --- Desired state ---
 
@@ -46,10 +34,10 @@ resource "proxmox_virtual_environment_file" "containers_cloud_init" {
 
 resource "proxmox_virtual_environment_vm" "containers" {
   name        = "containers"
-  description = "Debian 13 container services host, provisioned with OpenTofu and Cloud-Init."
+  description = "NixOS container services host. Booted once from the Debian cloud image, then installed with nixos-anywhere (homelab-gitops nixos/)."
   node_name   = var.proxmox_node_name
   vm_id       = 200
-  tags        = ["containers", "cloud-init"]
+  tags        = ["containers", "nixos"]
   on_boot     = true
   started     = true
 
@@ -79,7 +67,20 @@ resource "proxmox_virtual_environment_vm" "containers" {
     type = "l26"
   }
 
-  scsi_hardware = "virtio-scsi-pci"
+  # UEFI for systemd-boot (nixos/hosts/containers/disko.nix). Secure Boot off:
+  # no pre-enrolled keys, NixOS boots via the fallback EFI/BOOT/BOOTX64.EFI.
+  bios    = "ovmf"
+  machine = "q35"
+
+  efi_disk {
+    datastore_id      = "local-lvm"
+    file_format       = "raw"
+    type              = "4m"
+    pre_enrolled_keys = false
+  }
+
+  # One controller per disk, so each disk gets its own I/O thread.
+  scsi_hardware = "virtio-scsi-single"
   boot_order    = ["scsi0"]
 
   disk {
@@ -89,6 +90,20 @@ resource "proxmox_virtual_environment_vm" "containers" {
     size         = 40
     discard      = "on"
     ssd          = true
+    iothread     = true
+  }
+
+  # App data disk, mounted at /srv by label "appdata" (nixos/modules/appdata.nix).
+  # Formatted once by hand in Phase 3; disko never touches it. Thin-provisioned
+  # on local-lvm, so only used space counts. Grow later with a larger size.
+  disk {
+    datastore_id = "local-lvm"
+    interface    = "scsi1"
+    file_format  = "raw"
+    size         = 50
+    discard      = "on"
+    ssd          = true
+    iothread     = true
   }
 
   initialization {
@@ -112,13 +127,14 @@ resource "proxmox_virtual_environment_vm" "containers" {
   hostpci {
     device  = "hostpci0"
     mapping = proxmox_hardware_mapping_pci.igpu.name
+    pcie    = true
     rombar  = true
   }
 
 }
 
 output "containers_ipv4" {
-  description = "Containers VM guest-agent IPv4 address in the LAN CIDR, for Ansible targeting."
+  description = "Containers VM guest-agent IPv4 address in the LAN CIDR, for nixos-anywhere and --target-host deploys."
   value = try(one([
     for address in flatten(proxmox_virtual_environment_vm.containers.ipv4_addresses) : address
     if cidrcontains(local.network.lan_cidr, address)
