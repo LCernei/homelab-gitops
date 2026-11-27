@@ -166,7 +166,7 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 - [x] Switch VM 200 to UEFI for systemd-boot (2026-11-27): `bios = "ovmf"`, `machine = "q35"` (the old VM used the default `pc`), raw 4m `efi_disk` without pre-enrolled keys (Secure Boot off), `pcie = true` on the iGPU. Tags `containers`, `nixos`.
 - [x] Add the `data/backups/containers` dataset + NFS share in `truenas/tofu/containers_backup.tf` (2026-11-27): `1000:1000` mode `770`, export restricted to `containers_address`, all clients mapped to `homelab` (restic runs as root on the VM).
 - [x] TrueNAS plan reviewed and applied (user, 2026-11-27): 3 added, 0 changed, 0 destroyed; NFS share ID 11, import blocks added for recovery.
-- [ ] Proxmox plan: review after the host reinstall (fresh state). See [Phase 2 notes](#phase-2-notes).
+- [x] Proxmox plan: reviewed after the host reinstall (2026-11-28): 3 to add (cloud image, snippet, VM 200), nothing else. See [Phase 2 notes](#phase-2-notes).
 
 #### Phase 2 notes
 
@@ -178,8 +178,9 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 
 ### Phase 3: Migrate (requires authorization; downtime)
 - [x] Final config mirror to `/mnt/data/containers` (2026-11-27, done before the Proxmox reinstall).
-- [ ] On the reinstalled host: apply VM 200 from the reviewed OpenTofu plan; format and label the data disk.
-- [ ] Install with `nixos-anywhere --flake .#containers --extra-files <host key>`.
+- [x] On the reinstalled host: apply VM 200 from the reviewed OpenTofu plan (2026-11-28: 3 added; the first start hung on the host's crashed `i915`, fixed by binding the iGPU to `vfio-pci` in `proxmox/install/first-boot.sh` and rebooting; VM untainted, plan clean). Added `prevent_destroy` and `ignore_changes` for the bootstrap inputs.
+- [x] Format and label the data disk (`mkfs.ext4 -L appdata`, from the Debian bootstrap; 2026-11-28). The Debian cloud image booted under OVMF; the iGPU appears in the guest at `01:00.0` with `i915`.
+- [x] Install with `nixos-anywhere --flake .#containers --extra-files <host key>` (user-run, 2026-11-28). Host key matches `bootstrap.yaml`; no failed units; `/srv` mounted from `sdb` by label.
 - [ ] Restore the app configs into `/srv/appdata/<app>`; check ownership `1000:1000`.
 - [ ] Start Komodo, connect the Repo, create the Stacks, deploy the apps; verify each app, Jellyfin hardware transcoding and Newt/Pangolin routes.
 - [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.

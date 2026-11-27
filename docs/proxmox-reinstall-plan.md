@@ -98,6 +98,7 @@ proxmox/
 - [x] Apply HAOS VM 201 (2026-11-27: HAOS 18.4 image uploaded and VM created, 2 added; image removed afterwards, 1 destroyed); complete onboarding by restoring the latest backup from TrueNAS; verify the USB dongle and integrations.
   - Restored 2026-11-27 from the NAS backup (throwaway onboarding user, then network storage `homeassistant` and a restore of everything). Dongle passthrough works (`/dev/ttyACM0`, SONOFF Dongle Plus V2). Zigbee2MQTT found the dongle's network didn't match its config and re-formed it from `coordinator_backup.json`; afterwards every send failed (`Delivery failed`). Power-cycling a bulb made it rejoin and work. **On the next HAOS restore, expect this: power-cycle mains Zigbee devices; battery devices rejoin on wake or need a button press.**
 - [ ] Apply VM 200 and continue with NixOS plan Phase 3 (install, restore app data from `/mnt/data/containers`, Komodo, apps).
+  - 2026-11-28: apply created VM 200 (3 added), but its start hung: the host's `i915` had crashed in its probe at boot and still held the iGPU, so the `vfio-pci` rebind blocked in `driver_attach` (D state). Fix: `first-boot.sh` now blacklists `i915`/`xe` and binds `8086:46d4` to `vfio-pci`; run it by hand on this host, then reboot. Done 2026-11-28: VM 200 started and booted Debian after the reboot; untainted, plan clean.
 
 ### Phase 4: Verification
 - [ ] Test the recovery path once: HAOS restore (Phase 3), a restic restore of one app (NixOS plan Phase 4).

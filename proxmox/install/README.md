@@ -5,7 +5,7 @@ Builds a Proxmox VE installer ISO that installs node `pve` (`pve.<domain>`) with
 | File | Purpose |
 |---|---|
 | [`answer.toml`](answer.toml) | Answer-file template: single-disk ZFS on the internal NVMe (matched by model; systemd-boot, ARC capped at 2 GiB), static address, time zone, root SSH key. `@NAME@` placeholders are filled at build time. |
-| [`first-boot.sh`](first-boot.sh) | Runs once after the first boot: creates `tofu@pve` (Administrator on `/`) and its API token `tofu@pve!tofu`, written to `/root/tofu-token.json` (mode 600). |
+| [`first-boot.sh`](first-boot.sh) | Runs once after the first boot: blacklists `i915`/`xe` and binds the iGPU (`8086:46d4`) to `vfio-pci` for VM 200, effective after the next reboot; creates `tofu@pve` (Administrator on `/`) and its API token `tofu@pve!tofu`, written to `/root/tofu-token.json` (mode 600). |
 | [`build-iso.sh`](build-iso.sh) | Renders the answer file from `homelab-secrets`, validates it, embeds it and the first-boot script into the ISO. |
 
 Everything else (repositories, DNS, bridge, storage, mappings, guests) is OpenTofu's job, not the installer's.
@@ -38,7 +38,7 @@ The output goes to `proxmox/install/build/` (git-ignored, mode 700): the rendere
 
 1. Shut down all guests (only for a live host; the current host is already down).
 2. Boot the stick with the one-time boot menu (F7). Choose **Automated Installation** if the menu does not start it. It **wipes the NVMe**.
-3. Wait for the reboot. The first-boot hook runs after PVE is fully up.
+3. Wait for the reboot. The first-boot hook runs after PVE is fully up. Reboot the host once more before VM 200 starts, so the iGPU comes up on `vfio-pci` (check with `lspci -nnk -s 00:02.0`).
 4. From the laptop: `ssh root@<pve-address>` must work with the laptop key, and the web UI must answer on `https://<pve-address>:8006/`.
 5. Copy the token into `homelab-secrets` without printing it, then delete it on the host:
 

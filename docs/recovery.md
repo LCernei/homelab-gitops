@@ -9,7 +9,7 @@ OpenTofu originally imported VMs 200, 201, and template 9000. On 2026-11-11, the
 - Proxmox VE 9.2.3 on node `gmktecpve`.
 - Management bridge `vmbr0` uses physical interface `nic0`; the host is `<pve-address>/24` with gateway and DNS server `<gateway>` (router).
 - PVE storage is local to the host: `local` at `/var/lib/vz` and `local-lvm` using thin pool `pve/data`.
-- Recreate the iGPU mapping named `iGPU` for the Debian VM. It is declared in [`proxmox/tofu/hardware_mappings.tf`](../proxmox/tofu/hardware_mappings.tf), captured read-only on 2026-11-27: `8086:46d4`, path `0000:00:02.0`, IOMMU group 0, subsystem `0301:02f3`. The stock kernel needed no IOMMU cmdline or vfio module overrides; PVE binds `vfio-pci` at VM start. HAOS uses a raw USB passthrough `usb0: host=1a86:55d4` (no USB mapping exists).
+- Recreate the iGPU mapping named `iGPU` for the Debian VM. It is declared in [`proxmox/tofu/hardware_mappings.tf`](../proxmox/tofu/hardware_mappings.tf), captured read-only on 2026-11-27: `8086:46d4`, path `0000:00:02.0`, IOMMU group 0, subsystem `0301:02f3`. The old host needed no IOMMU cmdline or vfio module overrides. On the reinstalled host (PVE 9.3, kernel 7.0.14) `i915` crashed in its probe and the VM 200 start hung, so `proxmox/install/first-boot.sh` now blacklists `i915`/`xe` and binds the iGPU to `vfio-pci` at boot (reboot after first boot). HAOS uses a raw USB passthrough `usb0: host=1a86:55d4` (no USB mapping exists).
 - See the [hardware inventory](hardware.md) for the observed mini-PC, CPU, RAM, SSD, GPU, and NIC models.
 - PVE network, storage, and hardware mappings are not recreated by a Home Assistant or container-data restore. Keep an offline copy of this guide, including the BIOS settings below, before a rebuild.
 

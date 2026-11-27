@@ -1,8 +1,9 @@
 # PCI resource mapping for the Intel iGPU, passed through to the containers VM.
 # Captured read-only from /etc/pve/mapping/pci.cfg on gmktecpve (2026-11-27):
 #   iGPU  map id=8086:46d4,iommugroup=0,node=gmktecpve,path=0000:00:02.0,subsystem-id=0301:02f3
-# The stock PVE 9 kernel needs no IOMMU cmdline or vfio module config for this:
-# PVE binds vfio-pci when the VM starts (no modprobe/initramfs overrides were present).
+# The old host needed no vfio module config. On the reinstalled host (PVE 9.3) i915
+# crashes in its probe and the rebind at VM start hangs, so proxmox/install/first-boot.sh
+# blacklists i915/xe and binds the iGPU to vfio-pci at boot.
 #
 # No import block: this definition targets the reinstalled host, where the
 # mapping does not exist yet. Against the current host, import it first

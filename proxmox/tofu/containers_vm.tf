@@ -126,6 +126,13 @@ resource "proxmox_virtual_environment_vm" "containers" {
     rombar  = true
   }
 
+  lifecycle {
+    # Destroying or replacing the VM also deletes scsi1 (/srv/appdata).
+    prevent_destroy = true
+    # Bootstrap-only inputs: a newer Debian image or a snippet change must not
+    # touch the VM after nixos-anywhere has replaced the OS on scsi0.
+    ignore_changes = [disk[0].import_from, initialization]
+  }
 }
 
 output "containers_ipv4" {
