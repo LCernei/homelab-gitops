@@ -11,7 +11,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 ## Repository rules
 
-- Treat this repository as the intended source for tracked configuration. App Compose definitions under `containers/` are deployed through Komodo from the VM's shared checkout (user-confirmed). Manager definitions live under `bootstrap/`; Komodo is copied to a separate runtime directory by Ansible, while Dockge remains a reference.
+- Treat this repository as the intended source for tracked configuration. App Compose definitions under `containers/` are deployed through Komodo from the VM's shared checkout (user-confirmed). Komodo's own definition is `containers/komodo/` and is started by NixOS (`nixos/modules/komodo.nix`), not as a Komodo Stack; `containers/dockge/` is a reference only.
 - Preserve the existing service names, bind-mount paths, ports, network names, and device mappings unless the task explicitly changes them.
 - Keep credentials, tokens, private keys, Home Assistant emergency keys, TrueNAS exports, application state, and OpenTofu state out of Git. Only commit examples with placeholder values.
 - Do not infer that a planned item is already configured. Use `TASKS.md` and the inventory's status labels to distinguish observed, configured, planned, and unverified state.
@@ -29,7 +29,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 Run only the checks needed for the change, and do not apply or deploy as part of validation:
 
-- Compose syntax: `docker compose -f containers/<service>/compose.yaml config --quiet` (or `bootstrap/<manager>/compose.yaml` for manager definitions). Review interpolation warnings; required secrets may be intentionally supplied only on the VM.
+- Compose syntax: `docker compose -f containers/<service>/compose.yaml config --quiet`. Review interpolation warnings; required secrets may be intentionally supplied only on the VM.
 - OpenTofu formatting: `tofu fmt -check -recursive proxmox/tofu` and `tofu fmt -check -recursive truenas/tofu`.
 - OpenTofu static validation: from the relevant module directory, run `tofu init -backend=false` if providers are available, then `tofu validate`. Initialization may require network access and does not change the remote system.
 - For existing Proxmox or TrueNAS resources, review the plan before applying. Initial adoption should be import-only. Do not treat a clean syntax/validation check as proof that remote settings or backups are correct.

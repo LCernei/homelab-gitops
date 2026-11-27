@@ -38,8 +38,7 @@ homelab-gitops/            (public)
 ├── nixos/
 │   ├── hosts/containers/  # configuration.nix, disko.nix, hardware.nix
 │   └── modules/           # docker.nix, nas-mounts.nix, komodo.nix, backups.nix, users.nix
-├── bootstrap/komodo/compose.yaml
-├── containers/<app>/compose.yaml
+├── containers/<app>/compose.yaml   # apps, plus komodo/ (started by Nix, not a Stack)
 ├── renovate.json
 ├── proxmox/tofu/  truenas/tofu/  docs/
 
@@ -90,7 +89,7 @@ GitHub Actions in the public repo cannot fetch this input, so any CI must not ev
 
 ## Komodo
 
-- `nixos/modules/komodo.nix` defines `komodo.service`, which runs `docker compose up -d` on `bootstrap/komodo/compose.yaml` from the flake, with `--project-directory /srv/appdata/komodo`, after Docker and the mounts.
+- `nixos/modules/komodo.nix` defines `komodo.service`, which runs `docker compose up -d` on `containers/komodo/compose.yaml` from the flake, with `--project-directory /srv/appdata/komodo`, after Docker and the mounts.
 - Compose changes: absolute bind paths under `/srv/appdata/komodo`, no `init-permissions`, secrets via `env_file: /run/secrets/komodo.env`, pinned Core/Periphery and MongoDB tags.
 - Periphery: `PERIPHERY_ROOT_DIRECTORY=/srv/komodo`, same-path binds for `/srv` and `/run/secrets` (read-only), Docker socket.
 - Komodo keeps one Repo (this public repo, no credentials needed) and one Stack per app.
@@ -148,6 +147,7 @@ Where the code differs from, or adds to, the design above:
 - **Boot:** systemd-boot, UEFI only (user choice 2026-11-27, no GRUB). GPT with a 1 GiB ESP; `canTouchEfiVariables = false`, booting via the fallback `EFI/BOOT/BOOTX64.EFI`. Requires OVMF on VM 200 (Phase 2). disko targets `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0`, so it never picks the data disk.
 - **GPU:** Jellyfin maps `/dev/dri`; GIDs `render` 303 and `video` 26 (the NixOS static IDs, pinned in `hardware.nix`).
 - **Renovate** handles the Compose image tags only (Komodo Core/Periphery grouped; MongoDB majors need dashboard approval). `flake.lock` updates stay manual (`nix flake update`): Renovate cannot fetch the private `secrets` input.
+- **No `bootstrap/` folder (2026-11-28):** Komodo's Compose file moved to `containers/komodo/` and Dockge's reference to `containers/dockge/`. NixOS starts Komodo from the flake, so a separate bootstrap tree is no longer needed. Do not create Komodo Stacks for `komodo` or `dockge`. The Ansible bootstrap playbook still reads `bootstrap/` and is retired with the rest of `ansible/` in Phase 5.
 - **Image pins (2026-11-27):** Komodo 2.3.4, MongoDB 9.0.8 (what `mongo:latest` was; the database was initialized with `latest` on 2026-11-14, so confirm the live version before restoring), CWA v4.0.8, Jellyfin 10.11.11, qBittorrent 5.1.4-r3-ls453, Newt 1.20.1. None of these are verified against what runs today.
 
 Install (Phase 3) with the pre-generated host key:
@@ -181,16 +181,35 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 - [x] On the reinstalled host: apply VM 200 from the reviewed OpenTofu plan (2026-11-28: 3 added; the first start hung on the host's crashed `i915`, fixed by binding the iGPU to `vfio-pci` in `proxmox/install/first-boot.sh` and rebooting; VM untainted, plan clean). Added `prevent_destroy` and `ignore_changes` for the bootstrap inputs.
 - [x] Format and label the data disk (`mkfs.ext4 -L appdata`, from the Debian bootstrap; 2026-11-28). The Debian cloud image booted under OVMF; the iGPU appears in the guest at `01:00.0` with `i915`.
 - [x] Install with `nixos-anywhere --flake .#containers --extra-files <host key>` (user-run, 2026-11-28). Host key matches `bootstrap.yaml`; no failed units; `/srv` mounted from `sdb` by label.
-- [ ] Restore the app configs into `/srv/appdata/<app>`; check ownership `1000:1000`.
+- [x] Restore the app configs into `/srv/appdata/<app>`; check ownership `1000:1000` (2026-11-28, [commands](#restoring-app-configs)). CWA, Jellyfin and qBittorrent configs copied from `/mnt/data/containers`; a checksum rsync dry run then showed no differences, and every file is `1000:1000`. Not yet checked: whether the apps start with them. Komodo keys and old dumps were not copied (see below).
 - [ ] Start Komodo, connect the Repo, create the Stacks, deploy the apps; verify each app, Jellyfin hardware transcoding and Newt/Pangolin routes.
 - [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
+
+#### Restoring app configs
+
+Run on the VM as `lc`, before any app Stack exists in Komodo, so no app is writing to its config. The copy runs as `homelab` (UID 1000): the NFS export squashes root, and files land owned `1000:1000` in the directories `appdata-dirs` already created. The host has no `rsync` package, so take it from nixpkgs. Do a dry run first.
+
+```sh
+R=$(nix build --no-link --print-out-paths nixpkgs#rsync)/bin/rsync
+src=/mnt/data/containers dst=/srv/appdata
+for app in cwa jellyfin qbittorrent; do
+  sudo -u homelab "$R" -a --numeric-ids --dry-run --itemize-changes \
+    --exclude=/data/trickplay/ "$src/$app/config/" "$dst/$app/config/" | tail -n 3
+done
+# Then repeat without --dry-run, and check:
+sudo find /srv/appdata/{cwa,jellyfin,qbittorrent} \( ! -user 1000 -o ! -group 1000 \) | head
+```
+
+- `--exclude=/data/trickplay/` only applies to Jellyfin (regenerable previews; the mirror already excluded them).
+- **Komodo:** skip `keys/`. Core and Periphery generate a matching pair on first start, and MongoDB was fresh on 2026-11-14, so the old keys protect nothing. The old database dumps (14 dated folders, latest `2026-11-27_01-41-52`) stay on the NAS in `/mnt/data/containers/komodo/backups/`. They are not copied into `/srv/appdata/komodo/backups/`, where Komodo's backup rotation could delete them. Use them only if you want the old Stack definitions back (they point at the Debian paths).
+- **Skipped:** `dockge/data` (Dockge dropped) and `trek/state` (TREK dropped). CWA ingest was never mirrored.
 
 ### Phase 4: Backups
 - [ ] Enable restic; run, then test a restore of one app's config.
 - [ ] Verify Komodo DB dumps and a test restore.
 
 ### Phase 5: Clean up and publish
-- [ ] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `bootstrap/dockge/`, `containers/trek/` and TREK references in docs.
+- [ ] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `containers/dockge/`, `containers/trek/` and TREK references in docs.
 - [ ] Remove the Debian cloud-init snippet and image resources if no longer used as the install bootstrap.
 - [ ] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes.
 - [ ] Rewrite or squash Git history before publishing: addresses and VM MACs are in past commits (e.g. `git filter-repo --replace-text` with the values from `network.json`, or one fresh orphan commit). Then grep the history for the old literals.

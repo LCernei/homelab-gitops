@@ -50,8 +50,7 @@ Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the h
 
 ## Layout
 
-- `bootstrap/` — Komodo bootstrap and the retained Dockge reference Compose definitions.
-- `containers/` — Compose definitions for application Stacks.
+- `containers/` — Compose definitions for application Stacks, plus `komodo/` (started by NixOS, not a Stack) and the `dockge/` reference.
 - `ansible/` — Debian host configuration, NAS startup guard, Vault-backed Compose environment files, and manual rsync config mirrors.
 - `docs/` — recovery notes, backup design, and outstanding tasks.
 - `AGENTS.md` — repository-specific instructions and safe validation guidance for coding agents.

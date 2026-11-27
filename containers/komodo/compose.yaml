@@ -1,4 +1,4 @@
-# Started by komodo.service (nixos/modules/komodo.nix) with
+# Not a Komodo Stack: started by komodo.service (nixos/modules/komodo.nix) with
 # --project-directory /srv/appdata/komodo. Secrets: /run/compose-env/komodo.env (sops-nix).
 # Directories and ownership come from nixos/modules/appdata.nix.
 name: komodo

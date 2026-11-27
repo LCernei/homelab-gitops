@@ -19,13 +19,6 @@ ansible/vault/*.yml
 !/containers/*/compose.yaml
 !/containers/*/.env.example
 
-# Under bootstrap/, use the same allow-list to exclude manager runtime data.
-/bootstrap/*
-!/bootstrap/*/
-/bootstrap/*/*
-!/bootstrap/*/compose.yaml
-!/bootstrap/*/.env.example
-
 # Rendered Proxmox answer file and installer ISOs (contain the root password hash)
 proxmox/install/build/
 *.iso

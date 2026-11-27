@@ -1,9 +1,9 @@
-# Bootstraps Komodo (Core, MongoDB, Periphery) from bootstrap/komodo/compose.yaml in
+# Bootstraps Komodo (Core, MongoDB, Periphery) from containers/komodo/compose.yaml in
 # this flake. Komodo then deploys the app stacks from its own clone of this repository.
 { config, ... }:
 
 let
-  composeFile = ../../bootstrap/komodo/compose.yaml;
+  composeFile = ../../containers/komodo/compose.yaml;
   docker = config.virtualisation.docker.package;
 in
 {
