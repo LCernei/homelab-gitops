@@ -32,3 +32,12 @@ truenas/*.tar
 truenas/*.tar.gz
 truenas/config-export-plain/
 truenas/inventory-exports/
+
+# Local devenv/direnv state
+.devenv*
+.direnv/
+.ansible/
+
+# Nix build outputs
+result
+result-*

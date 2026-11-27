@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "timezone": "Europe/Chisinau",
+  "schedule": ["before 6am on saturday"],
+  "enabledManagers": ["docker-compose"],
+  "docker-compose": {
+    "managerFilePatterns": ["/(^|/)compose\\.ya?ml$/"]
+  },
+  "packageRules": [
+    {
+      "description": "One PR per app stack; never automerge (Komodo deploys what lands on master).",
+      "matchManagers": ["docker-compose"],
+      "additionalBranchPrefix": "{{parentDir}}-",
+      "automerge": false
+    },
+    {
+      "description": "Komodo Core and Periphery must stay on the same version.",
+      "matchPackageNames": ["ghcr.io/moghtech/komodo-core", "ghcr.io/moghtech/komodo-periphery"],
+      "groupName": "komodo"
+    },
+    {
+      "description": "MongoDB major upgrades need a feature-compatibility step; review manually.",
+      "matchPackageNames": ["mongo"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "linuxserver.io tags: <version>-r<rev>-ls<build>.",
+      "matchPackageNames": ["lscr.io/linuxserver/qbittorrent"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-r(?<build>\\d+)-ls(?<revision>\\d+)$"
+    }
+  ]
+}

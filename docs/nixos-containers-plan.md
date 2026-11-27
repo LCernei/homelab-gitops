@@ -1,0 +1,195 @@
+# Plan: rebuild the containers VM on NixOS
+
+Status: **planned** (2026-11-27). Runs together with the [Proxmox reinstall plan](proxmox-reinstall-plan.md): Phases 0–1 here come before the host wipe, Phase 3 runs on the reinstalled host. Nothing in this document is deployed. Live state stays as described in the [inventory](inventory.md) until a phase is marked done.
+
+## Goals
+
+- Replace cloud-init + Ansible on VM 200 with one declarative NixOS configuration in this repository.
+- Keep Komodo as the app deployment tool (for now); Nix manages the host and bootstraps Komodo.
+- Separate code from data: Compose files come from Git, app state lives on a dedicated data disk.
+- Make the repository public. Secrets live encrypted (SOPS + age) in a **separate private repository**.
+- Replace manual rsync mirrors with real backups (PBS for the VM, restic for app data).
+- Pinned image versions with reviewed updates (Renovate).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Host OS | NixOS, latest stable release branch, flake in this repo |
+| Deployment of the host | `nixos-rebuild switch --flake .#containers --target-host …` from the laptop |
+| Initial install | `nixos-anywhere` + `disko`, from the existing Debian cloud image booted by OpenTofu |
+| App deployment | Komodo (Core, MongoDB, Periphery), started by a Nix-managed systemd unit |
+| Apps in scope | CWA, Jellyfin, qBittorrent, Newt |
+| Out of scope | **TREK (dropped)**, Dockge (removed), Pangolin (separate host, unchanged) |
+| Secrets | `sops-nix`; encrypted files in private repo `homelab-secrets`, consumed as a non-flake input |
+| App data | `/srv/appdata/<app>` on a second virtual disk (`scsi1`), ext4, label `appdata` |
+| Media | Unchanged NFSv4.2 mounts from TrueNAS under `/mnt/data/media/*` |
+| Backups | PBS for whole-VM backups; `services.restic.backups` of `/srv/appdata` to TrueNAS |
+| Image updates | Pinned tags in Compose, Renovate PRs on the public repo |
+
+## Target layout
+
+### Repositories
+
+```text
+homelab-gitops/            (public)
+├── flake.nix              # inputs: nixpkgs, disko, sops-nix, secrets (private, flake = false)
+├── flake.lock             # pins the private repo by URL + rev; contains no secret material
+├── nixos/
+│   ├── hosts/containers/  # configuration.nix, disko.nix, hardware.nix
+│   └── modules/           # docker.nix, nas-mounts.nix, komodo.nix, backups.nix, users.nix
+├── bootstrap/komodo/compose.yaml
+├── containers/<app>/compose.yaml
+├── renovate.json
+├── proxmox/tofu/  truenas/tofu/  docs/
+
+homelab-secrets/           (private)
+├── .sops.yaml             # creation rules: admin age key + containers host age key
+├── network.json           # plaintext, not secret but not public: LAN addresses, VM MACs
+├── containers.yaml        # Komodo DB/admin passwords, Komodo keys, Newt, CWA Hardcover token
+└── bootstrap.yaml         # containers SSH host key, encrypted to the admin key only
+```
+
+Flake input: `secrets = { url = "git+ssh://git@github.com/<owner>/homelab-secrets.git"; flake = false; };`.
+Public files use placeholders for addresses (`<nas-address>` …). OpenTofu reads `network.json` from the sibling checkout (`*/tofu/network.tf`); the NixOS config reads it from the `secrets` input (`builtins.fromJSON`), for example the NFS server address.
+GitHub Actions in the public repo cannot fetch this input, so any CI must not evaluate it, or must use a read-only deploy key.
+
+### Age keys
+
+- **Admin key:** on the laptop (`~/.config/sops/age/keys.txt`), backed up in Bitwarden.
+- **Host key:** derived from the VM's SSH ed25519 host key (`ssh-to-age`). The host key is pre-generated once, stored encrypted in `bootstrap.yaml`, and copied in during install (`nixos-anywhere --extra-files`). Rebuilding the VM keeps the same age identity, so secrets need no re-encryption.
+
+### On the VM
+
+```text
+/srv/                         # data disk, label "appdata", not managed by disko
+├── appdata/
+│   ├── cwa/{config,ingest}
+│   ├── jellyfin/{config,cache}
+│   ├── qbittorrent/config
+│   └── komodo/{mongo,keys,backups}
+└── komodo/                   # PERIPHERY_ROOT_DIRECTORY: repo clones, stack run dirs
+/run/secrets/                 # sops-nix output: komodo.env, newt.env, cwa.env (root, 0400)
+/mnt/data/media/{movies,books,documents}   # NFS automounts
+```
+
+## Host configuration (NixOS)
+
+- **VM hardware (OpenTofu):** keep q35/host CPU/iGPU mapping/MAC; add `scsi1` data disk (`discard`, `ssd`, `iothread`); switch to `virtio-scsi-single`; tags `nixos`. Remove the Debian cloud-init snippet after install, or keep it only as the install bootstrap.
+- **Disks:** `disko` declares **only** the OS disk. The data disk is formatted once by hand and mounted with `fileSystems."/srv"` by label. A reinstall then never formats app data.
+- **Users:** service user/group `homelab` 1000:1000 (matches the TrueNAS Mapall), admin user with SSH keys only, no passwords. `PermitRootLogin prohibit-password` for `--target-host` deploys.
+- **NFS:** `fileSystems` entries with `x-systemd.automount`, `_netdev`, NFSv4.2 for the media exports.
+- **Mount guard (data-safety requirement):** `systemd.services.docker.unitConfig.RequiresMountsFor` lists `/srv` and every required NFS path. This replaces `docker.service.d/10-nas-media.conf` with the same behavior: Docker stays down if a required mount is missing.
+- **Root-squashed NFS:** `SupplementaryGroups = [ "homelab" ]` for `docker` and `containerd`, as today.
+- **Docker:** `virtualisation.docker` with `daemon.settings` for log rotation (`local` driver, size limits) and `live-restore`.
+- **Networks:** a oneshot unit creates the external `ingress` network after Docker starts (replaces the Ansible task).
+- **Permissions:** `systemd.tmpfiles.rules` create `/srv/appdata/<app>` owned `1000:1000`. This replaces every `init-permissions` container.
+- **GPU:** pin `video`/`render` GIDs in Nix; Jellyfin maps `/dev/dri` (not `card1`) and uses those numeric GIDs.
+- **Guest agent:** `services.qemuGuest.enable`.
+- **Auto-upgrades:** none. Updates come from `flake.lock` bumps (Renovate or `nix flake update`) and an explicit deploy.
+
+## Komodo
+
+- `nixos/modules/komodo.nix` defines `komodo.service`, which runs `docker compose up -d` on `bootstrap/komodo/compose.yaml` from the flake, with `--project-directory /srv/appdata/komodo`, after Docker and the mounts.
+- Compose changes: absolute bind paths under `/srv/appdata/komodo`, no `init-permissions`, secrets via `env_file: /run/secrets/komodo.env`, pinned Core/Periphery and MongoDB tags.
+- Periphery: `PERIPHERY_ROOT_DIRECTORY=/srv/komodo`, same-path binds for `/srv` and `/run/secrets` (read-only), Docker socket.
+- Komodo keeps one Repo (this public repo, no credentials needed) and one Stack per app.
+- Redeploys after a merge: Komodo polling or a scheduled Procedure (GitHub webhooks cannot reach the LAN unless exposed through Pangolin; decide later).
+
+## App Compose changes
+
+For CWA, Jellyfin, qBittorrent and Newt:
+
+- Absolute bind paths under `/srv/appdata/<app>`; media paths unchanged.
+- Remove the `init-permissions` services.
+- Pin image tags (optionally with digests); add `renovate.json` with the Docker Compose manager.
+- Secrets: `env_file: [{ path: /run/secrets/<app>.env, required: true }]` instead of Ansible-generated `.env` files.
+- Keep service names, ports, the `ingress` network and media mounts unchanged.
+
+## Backups
+
+- **PBS:** install Proxmox Backup Server (decide: VM on TrueNAS, or PBS on the PVE host with a TrueNAS NFS datastore). Nightly backups of VM 200 and HAOS VM 201, with a pruning schedule.
+- **restic:** `services.restic.backups.appdata` backs up `/srv/appdata` (excluding Jellyfin cache/Trickplay and CWA ingest) to a new TrueNAS dataset `data/backups/containers` (OpenTofu, `prevent_destroy`). The restic password lives in sops.
+- **Komodo DB:** Komodo's scheduled database backup writes to `/srv/appdata/komodo/backups`; restic picks it up. Test a restore.
+- Retire `ansible/containers-backup.yml` and the rsync mirrors once restic restores have been tested.
+
+## Phases
+
+### Phase 0: Prepare for a public repository
+- [x] Run a content secret scan over the full history (`gitleaks git`); fix findings before publishing. (2026-11-27: gitleaks 8.30.1, 11 commits and working tree, no findings; no state, tfvars, vault ciphertext or keys ever committed.)
+- [x] Review docs for details you don't want public (2026-11-27). Removed the PVE NIC MAC (never committed). LAN addresses and VM MACs moved to `homelab-secrets/network.json`; docs use placeholders, OpenTofu reads the file (`tofu validate` passes, values unchanged; a user-run plan is still to confirm no changes). Kept: timezone, hardware models, GitHub username, LICENSE name. `ansible/vars/nas.yml` still has the NAS address; it is deleted in Phase 5.
+- [x] Create the private `homelab-secrets` repo (2026-11-27, `~/Projects/homelab-secrets`, README and .gitignore only); generate the admin age key (2026-11-27, public key `age1eh8qz6d3vt8tvhc7x2mns73rqg5qsmnqzdr8sgwtrayyqx3nfy0qen6jpk`).
+- [x] Back up `~/.config/sops/age/keys.txt` in Bitwarden (user, 2026-11-27).
+- [x] Add `sops`, `age`, `ssh-to-age`, `nixos-anywhere` (plus `gitleaks`) to `devenv.nix` (2026-11-27).
+
+### Phase 1: Write the NixOS configuration (repo only, no live change)
+- [x] Add `flake.nix` with `nixosConfigurations.containers`, plus the disko/sops-nix/secrets inputs (2026-11-27, `nixos-26.05`).
+- [x] Write the host modules described above (2026-11-27). See [Phase 1 implementation notes](#phase-1-implementation-notes) for deviations.
+- [x] Pre-generate the SSH host key, derive the host age key, write `.sops.yaml` (2026-11-27). Host age key `age1sk602t7psc6ttz3pmlczuf6u9wfzmkzudws4wk2u5kymtzv0rs7qa4hwq7`; key pair encrypted to the admin key only in `homelab-secrets/bootstrap.yaml` (decrypt round-trip checked).
+- [x] Migrate the Ansible Vault secrets (minus TREK) into `homelab-secrets/containers.yaml` (user, needs the Vault password): `devenv shell -- bash ansible/migrate-vault-to-sops.sh`. Dry-run with the placeholder example passed. Then commit and push `homelab-secrets`, and run `nix flake update secrets` here.
+- [x] Update the Komodo and app Compose files (paths, pins, env files, no init containers) (2026-11-27).
+- [x] Add `renovate.json` (2026-11-27).
+- [x] Validate (2026-11-27, real `homelab-secrets` at `5071f10`): `nix flake check`, statix/deadnix/nixfmt, `nixos-rebuild build --flake .#containers` (closure 2.6 GiB; generated units checked: Docker drop-in has `RequiresMountsFor=/srv` + the three media mounts and `SupplementaryGroups=homelab`; daemon.json has `live-restore` and the `local` log driver), `docker compose config --quiet` per file (env files stubbed). Not tested: boot under OVMF, mounts, Komodo startup.
+- [ ] Optional: boot the config in a local VM (`nixos-rebuild build-vm`) to test the mount guard and Komodo startup.
+
+The old Proxmox host is broken and shut down (user-reported 2026-11-27), so the Debian VM and its Komodo are offline: nothing deploys from `master` until the NixOS VM's Komodo is set up in Phase 3. Pushing these Compose changes to `master` is safe.
+
+#### Phase 1 implementation notes
+
+Where the code differs from, or adds to, the design above:
+
+- **Env files:** sops-nix templates render to `/run/compose-env/<app>.env` (not `/run/secrets/<app>.env`). They are symlinks into `/run/secrets.d/<generation>`; Periphery binds both `/run/compose-env` and `/run/secrets.d` read-only at the same paths. Binding `/run/secrets` (itself a symlink) would go stale after every rebuild. `containers.yaml` keeps the Vault layout, `<app>: {ENV_VAR: value}`; the variable list per app is in `nixos/modules/secrets.nix`. MongoDB's root password is the same secret as `KOMODO_DATABASE_PASSWORD`.
+- **Komodo keys** are not in sops: Core and Periphery generate their key pairs into `/srv/appdata/komodo/keys` on first start, like today. They are app state (restic, restore from the mirror).
+- **Periphery** binds `/srv/komodo` only (not all of `/srv`): app Compose files use absolute bind paths, which the host daemon resolves, so Periphery does not need to see `/srv/appdata`. `PERIPHERY_REPO_DIR` is dropped (default `/srv/komodo/repos`).
+- **App directories** come from the `appdata-dirs` oneshot (`RequiresMountsFor=/srv`, required by Docker), not `systemd.tmpfiles`: tmpfiles also runs during activation and would create them on the root disk if `/srv` were missing. `/srv` is `nofail`, so the host still boots and SSH works without the data disk; Docker and Komodo stay down.
+- **`/mnt/data/containers`** stays mounted, but not required, as the Phase 3 restore source. Remove it in Phase 5.
+- **Backups:** `nixos/modules/backups.nix` is written but disabled (`homelab.backups.enable`) until Phase 2 creates the dataset and `restic/RESTIC_PASSWORD` exists. The live MongoDB files are excluded; Komodo's dumps are backed up instead.
+- **Users:** admin `lc` (UID 1001, wheel, no password), `homelab` 1000:1000, root with the same SSH key. `mutableUsers = false` and no passwords also means no console login: recovery goes through SSH or a rescue ISO.
+- **Boot:** systemd-boot, UEFI only (user choice 2026-11-27, no GRUB). GPT with a 1 GiB ESP; `canTouchEfiVariables = false`, booting via the fallback `EFI/BOOT/BOOTX64.EFI`. Requires OVMF on VM 200 (Phase 2). disko targets `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0`, so it never picks the data disk.
+- **GPU:** Jellyfin maps `/dev/dri`; GIDs `render` 303 and `video` 26 (the NixOS static IDs, pinned in `hardware.nix`).
+- **Renovate** handles the Compose image tags only (Komodo Core/Periphery grouped; MongoDB majors need dashboard approval). `flake.lock` updates stay manual (`nix flake update`): Renovate cannot fetch the private `secrets` input.
+- **Image pins (2026-11-27):** Komodo 2.3.4, MongoDB 9.0.8 (what `mongo:latest` was; the database was initialized with `latest` on 2026-11-14, so confirm the live version before restoring), CWA v4.0.8, Jellyfin 10.11.11, qBittorrent 5.1.4-r3-ls453, Newt 1.20.1. None of these are verified against what runs today.
+
+Install (Phase 3) with the pre-generated host key:
+
+```sh
+d=$(mktemp -d); install -d -m 755 "$d/etc/ssh"
+(cd ../homelab-secrets && sops decrypt --extract '["ssh_host_ed25519_key"]' bootstrap.yaml) > "$d/etc/ssh/ssh_host_ed25519_key"
+(cd ../homelab-secrets && sops decrypt --extract '["ssh_host_ed25519_key_pub"]' bootstrap.yaml) > "$d/etc/ssh/ssh_host_ed25519_key.pub"
+chmod 600 "$d/etc/ssh/ssh_host_ed25519_key"
+nixos-anywhere --flake .#containers --extra-files "$d" root@<containers-address>
+shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
+```
+
+### Phase 2: OpenTofu changes (plan reviewed, not applied)
+- [ ] Add the `scsi1` data disk and the SCSI controller change to `containers_vm.tf`.
+- [ ] Switch VM 200 to UEFI for systemd-boot: `bios = "ovmf"`, `machine = "q35"`, `efi_disk { datastore_id = "local-lvm", type = "4m", pre_enrolled_keys = false }` (Secure Boot off). Check the iGPU passthrough (`rombar`) still works under OVMF.
+- [ ] Add the `data/backups/containers` dataset + NFS share (restricted to the VM address) in `truenas/tofu`.
+- [ ] Review both plans; the VM change is expected to recreate VM 200 (confirm before applying).
+
+### Phase 3: Migrate (requires authorization; downtime)
+- [x] Final config mirror to `/mnt/data/containers` (2026-11-27, done before the Proxmox reinstall).
+- [ ] On the reinstalled host: apply VM 200 from the reviewed OpenTofu plan; format and label the data disk.
+- [ ] Install with `nixos-anywhere --flake .#containers --extra-files <host key>`.
+- [ ] Restore the app configs into `/srv/appdata/<app>`; check ownership `1000:1000`.
+- [ ] Start Komodo, connect the Repo, create the Stacks, deploy the apps; verify each app, Jellyfin hardware transcoding and Newt/Pangolin routes.
+- [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
+
+### Phase 4: Backups
+- [ ] Deploy PBS and schedule VM backups; test one file-level and one full-VM restore.
+- [ ] Enable restic; run, then test a restore of one app's config.
+- [ ] Verify Komodo DB dumps and a test restore.
+
+### Phase 5: Clean up and publish
+- [ ] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `bootstrap/dockge/`, `containers/trek/` and TREK references in docs.
+- [ ] Remove the Debian cloud-init snippet and image resources if no longer used as the install bootstrap.
+- [ ] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes.
+- [ ] Rewrite or squash Git history before publishing: addresses and VM MACs are in past commits (e.g. `git filter-repo --replace-text` with the values from `network.json`, or one fresh orphan commit). Then grep the history for the old literals.
+- [ ] Re-run the secret scan, then make the repository public.
+
+## Open questions
+
+- Where to run PBS: see the [Proxmox reinstall plan](proxmox-reinstall-plan.md#decisions) (recommended: on TrueNAS).
+- How Komodo picks up merges: polling, a scheduled Procedure, or a webhook via Pangolin?
+- Should the data disk survive a `tofu destroy` of VM 200 (for example, a disk owned separately and attached by path), or are PBS/restic restores enough?
+- Should the `data/containers` dataset stay after migration, or be retired in favor of `data/backups/containers`?

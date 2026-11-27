@@ -18,6 +18,8 @@ Historical adoption note: the first goal was to record the three existing guests
 
 ## Set up API access
 
+Check out the private `homelab-secrets` repository next to this one (`../homelab-secrets`). `network.tf` reads addresses and MACs from its `network.json`; the plan fails if the file is missing. Override the path with `TF_VAR_private_network_file`.
+
 Create a dedicated Proxmox API user and token with the required permissions for the reviewed VM plan. Avoid using `root@pam` for routine API access. The provider is `bpg/proxmox`; its VM import identifier is `<node>/<vmid>`, and it primarily uses the API. Uploading the Cloud-Init snippet also uses SSH through the local agent as root; no private key is stored in Git. See the [provider documentation](https://github.com/bpg/terraform-provider-proxmox).
 
 Set the variables in the shell on your laptop. Do not place the token in this directory, `terraform.tfvars`, or Git. The token value must be the complete `user@realm!token-id=secret` string; do not prepend `PVEAPIToken=`. Use the exact Proxmox user, realm, and token ID shown in **Datacenter → Permissions → API Tokens**. Proxmox displays the token secret only when it is created. Never paste it into chat, documentation, or shell history.

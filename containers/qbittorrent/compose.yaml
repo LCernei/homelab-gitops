@@ -1,27 +1,17 @@
 name: qbittorrent
 services:
-  init-permissions:
-    image: alpine:latest
-    command: ["sh", "-c", "chown -R 1000:1000 /config"]
-    network_mode: none
-    volumes:
-      - ./config:/config
-
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent:5.1.4-r3-ls453
     container_name: qbittorrent
     restart: unless-stopped
-    depends_on:
-      init-permissions:
-        condition: service_completed_successfully
     ports:
       - 8080:8080 # Web UI Port
       - 6881:6881 # Torrent peer traffic (TCP)
       - 6881:6881/udp # Torrent peer traffic (UDP)
     volumes:
-      # Local app state lives beside this Compose file and is excluded from Git.
+      # App state on the data disk (nixos/modules/appdata.nix).
       - type: bind
-        source: ./config
+        source: /srv/appdata/qbittorrent/config
         target: /config
         bind:
           create_host_path: false

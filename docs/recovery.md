@@ -7,11 +7,35 @@ OpenTofu originally imported VMs 200, 201, and template 9000. On 2026-11-11, the
 ## PVE host
 
 - Proxmox VE 9.2.3 on node `gmktecpve`.
-- Management bridge `vmbr0` uses physical interface `nic0`; the host is `<pve-address>/24` with gateway `<gateway>`.
+- Management bridge `vmbr0` uses physical interface `nic0`; the host is `<pve-address>/24` with gateway and DNS server `<gateway>` (router).
 - PVE storage is local to the host: `local` at `/var/lib/vz` and `local-lvm` using thin pool `pve/data`.
-- Recreate the iGPU mapping named `iGPU` for the Debian VM.
+- Recreate the iGPU mapping named `iGPU` for the Debian VM. It is declared in [`proxmox/tofu/hardware_mappings.tf`](../proxmox/tofu/hardware_mappings.tf), captured read-only on 2026-11-27: `8086:46d4`, path `0000:00:02.0`, IOMMU group 0, subsystem `0301:02f3`. The stock kernel needed no IOMMU cmdline or vfio module overrides; PVE binds `vfio-pci` at VM start. HAOS uses a raw USB passthrough `usb0: host=1a86:55d4` (no USB mapping exists).
 - See the [hardware inventory](hardware.md) for the observed mini-PC, CPU, RAM, SSD, GPU, and NIC models.
-- PVE network, storage, and hardware mappings are not recreated by a Home Assistant or container-data restore. Record BIOS/IOMMU settings in an offline copy of this guide before a rebuild.
+- PVE network, storage, and hardware mappings are not recreated by a Home Assistant or container-data restore. Keep an offline copy of this guide, including the BIOS settings below, before a rebuild.
+
+### BIOS settings (GMKtec NucBox G3 Plus)
+
+AMI Aptio, BIOS `G3_Plus` built 2024-11-06; Intel N150 (4 E-cores), 16 GiB at 3200 MHz, Crucial T500 500 GB NVMe, Intel I226-V NIC. Reviewed from photos and set by the user on 2026-11-27. Everything not listed stays at its default.
+
+| Location | Setting | Value | Why |
+|---|---|---|---|
+| Main | Power Limit Select | Balance (PL1 6 W, PL2 15 W / 28 s) | Quiet and cool 24/7. Switch to High Performance if long jobs are CPU-bound. |
+| Boot | Setup Prompt Timeout | 2 (was 1) | Time to press Del/F7 on a headless box. |
+| Boot | Quiet Boot | Disabled | Shows POST messages. |
+| Boot | Fast Boot | Disabled | Keeps USB available for installer and setup. |
+| Boot | Boot order | Proxmox entry first after install | Use the one-time boot menu (F7) for the installer. |
+| Security | Admin / User password, TCG (OPAL) drive password | None | A user or drive password blocks unattended boot after power loss. |
+| Security | Secure Boot | Unchanged | PVE 9 boots with its signed shim; full-device iGPU passthrough needs no extra modules. |
+| Advanced | Wake on Power (Automatic On) | S0 State (was S5) | Powers on after power loss. |
+| Advanced | USB Boot / Wake on LAN | Enabled / Enabled | Installer and recovery; harmless. |
+| Advanced → CPU Configuration | Intel VMX Virtualization | Enabled | Required for VMs. |
+| Advanced → Power & Performance | SpeedStep, Speed Shift (HWP), Turbo, C-states, package C-state limit Auto; GT RC6 Enabled | Defaults | Low idle power; full iGPU turbo for Jellyfin. |
+| Advanced → Hardware Monitor | Smart Fan 1 | Automatic: off < 35 °C, start 60 °C at PWM 65, full 85 °C, slope 4 | Default. Lower the start temperature to 50 °C if the host idles above ~60 °C or the NVMe exceeds ~70 °C under load. |
+| Advanced → Thermal | Tcc Activation Offset 12; DPTF Disabled | Defaults | Throttles at about 93 °C; DPTF is unused on Linux. |
+| Advanced → PCH-FW | ME State Enabled; PTT default | Defaults | |
+| Advanced | CSM, PCI Subsystem (Re-Size BAR Enabled, BME DMA Mitigation Disabled), ASPM | Defaults | No ASPM option in PCI Subsystem; the I226-V link has been stable. |
+
+VT-d has no visible option in this setup UI; it is on, as shown by working iGPU passthrough. After the reinstall, confirm with `dmesg | grep -e DMAR -e IOMMU`, and check temperatures with `sensors` and `smartctl -a /dev/nvme0`. The BIOS setup screen showed a CPU temperature of 72 °C, but the CPU never idles there.
 
 ## VMs
 

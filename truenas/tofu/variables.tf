@@ -1,7 +1,7 @@
 variable "truenas_endpoint" {
-  description = "TrueNAS API WebSocket endpoint."
+  description = "TrueNAS API WebSocket endpoint. Defaults to wss://<nas_address>/api/current from network.json."
   type        = string
-  default     = "wss://<nas-address>/api/current"
+  default     = null
 }
 
 variable "truenas_api_key" {

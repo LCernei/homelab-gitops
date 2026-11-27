@@ -154,3 +154,24 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Set the next Proxmox VM build name and Cloud-Init hostname to `containers`; the user will recreate the VM and run OpenTofu.
 - [x] Rename the OpenTofu VM resource to `containers` with a `moved` block, then remove VM 200's destroy guard so its explicitly planned replacement can proceed after the user reviews the plan.
 - [ ] Add future services (for example Pocket ID) with documented dependencies, persistent-data paths, secrets, and backup requirements.
+
+## Stage 7: Rebuild the containers VM on NixOS
+
+Planned (2026-11-27). Full design, decisions, and phase checklists: [NixOS containers plan](docs/nixos-containers-plan.md). It supersedes the Ansible/Debian items above for VM 200 once Phase 3 is done. Scope: Komodo stays; CWA, Jellyfin, qBittorrent, Newt migrate; TREK and Dockge are dropped; secrets move to a private `homelab-secrets` repo (sops-nix).
+
+- [ ] Phase 0: prepare for a public repository.
+- [ ] Phase 1: write the NixOS configuration (repo only). Done except the optional local VM test (2026-11-27).
+- [ ] Phase 2: OpenTofu changes for the data disk and backup dataset (plan reviewed).
+- [ ] Phase 3: migrate VM 200 (authorized downtime).
+- [ ] Phase 4: PBS and restic backups, with restore tests.
+- [ ] Phase 5: clean up Ansible/Dockge/TREK, rewrite docs, publish.
+
+## Stage 8: Reinstall Proxmox VE declaratively
+
+Planned (2026-11-27). Full design and phase checklists: [Proxmox reinstall plan](docs/proxmox-reinstall-plan.md). Runs with Stage 7: finish the NixOS config before wiping the host. Pre-wipe backups (Ansible app configs, HAOS) and the iGPU mapping capture are done.
+
+- [ ] Phase 0: only NixOS Phases 0–1 remain (Komodo dump confirmed, DNS recorded, snapshot and vzdump skipped by the user).
+- [ ] Phase 1: answer file, first-boot script, OpenTofu host/guest definitions (repo only).
+- [ ] Phase 2: reinstall PVE (authorized downtime).
+- [ ] Phase 3: restore HAOS and VM 200.
+- [ ] Phase 4: PBS backups and restore tests; rewrite recovery docs.

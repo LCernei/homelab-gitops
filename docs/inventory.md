@@ -2,6 +2,8 @@
 
 This is a compact orientation guide for people and automation working in this repository. It describes the last inspected layout; confirm live state before relying on it for a change.
 
+LAN addresses and VM MACs are written as placeholders (`<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<gateway>`, `<lan-cidr>`). Their values live in `network.json` in the private `homelab-secrets` repository, which OpenTofu reads (`proxmox/tofu/network.tf`, `truenas/tofu/network.tf`).
+
 ## Hosts
 
 | System | Address/name | Role | State and recovery notes |

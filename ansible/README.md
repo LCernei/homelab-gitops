@@ -4,7 +4,7 @@ OpenTofu creates VM 200 and Cloud-Init provides the initial `debian` SSH account
 
 ## Prerequisites
 
-- Ansible Community 14.6.0 is already installed on the laptop, so no Ansible installation is needed. Check whether the pinned `ansible.posix` collection is available with `ansible-galaxy collection list ansible.posix`; install the repository version if needed with `ansible-galaxy collection install -r ansible/requirements.yml`.
+- Ansible and OpenTofu come from the repository's devenv (`devenv.nix`; direnv loads it on `cd`, or use `devenv shell`). OpenTofu is from nixpkgs; ansible-core and ansible-lint are installed from PyPI into a project venv at the exact versions pinned in `devenv.nix` (nixpkgs lags behind), so bump those pins to update. Entering it installs the collections pinned in `ansible/requirements.yml` into `.devenv/state/ansible/collections` (via `ANSIBLE_COLLECTIONS_PATH`), and reinstalls them when the pin changes. Check with `ansible-galaxy collection list ansible.posix`.
 - Create VM 200 with OpenTofu first. Cloud-Init installs and starts `qemu-guest-agent`; the `containers_ipv4` output selects the guest address in the configured LAN CIDR, not a loopback address.
 
 From the repository root, run the host-management playbook in fish:

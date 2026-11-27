@@ -4,6 +4,7 @@ This OpenTofu configuration declares datasets, NFS shares, and selected system c
 
 ## Before using it
 
+- Check out the private `homelab-secrets` repository next to this one (`../homelab-secrets`). `network.tf` reads addresses and MACs from its `network.json`; the plan fails if the file is missing. Override the path with `TF_VAR_private_network_file`.
 - Create a TrueNAS API key for the provider and supply it as `TF_VAR_truenas_api_key`. Do not put the key in this repository or in a `.tfvars` file that could be committed.
 - If the NAS certificate is self-signed, set `TF_VAR_truenas_insecure=true` for the local run, or configure a trusted CA instead.
 - Keep the provider lock file in Git; `.terraform/` and state files are ignored. Preserve local state during normal work. The chosen state-loss policy is [re-import from surviving live resources](../../docs/opentofu-state-recovery.md) instead of external state backups.

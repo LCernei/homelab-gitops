@@ -1,27 +1,18 @@
 name: cwa
 services:
-  init-permissions:
-    image: alpine:latest
-    command: ["sh", "-c", "chown -R 1000:1000 /config /cwa-book-ingest"]
-    network_mode: none
-    volumes:
-      - ./config:/config
-      - ./ingest:/cwa-book-ingest
-
   calibre-web-automated:
-    image: crocodilestick/calibre-web-automated:latest
+    image: crocodilestick/calibre-web-automated:v4.0.8
     container_name: calibre-web-automated
-    depends_on:
-      init-permissions:
-        condition: service_completed_successfully
+    # HARDCOVER_TOKEN (Hardcover metadata provider; may be empty), rendered by sops-nix.
+    env_file:
+      - path: /run/compose-env/cwa.env
+        required: true
     environment:
       - PUID=1000
       - PGID=1000
       - TZ=Europe/Chisinau
       # Sets the listening port for the application. Defaults to 8083.
       # - CWA_PORT_OVERRIDE=8083
-      # Hardcover API Key required for Hardcover as a Metadata Provider, get one here: https://docs.hardcover.app/api/getting-started/
-      - HARDCOVER_TOKEN
       # If your library is on a network share (e.g., NFS/SMB), disables WAL and chown to reduce locking/permission issues,
       # and switches file watching to polling (more reliable on network mounts) instead of inotify.
       # Accepts: true/false (default: false)
@@ -35,15 +26,15 @@ services:
       # Accepts: true/yes/1 to disable auto-mount (default: false)
       # - DISABLE_LIBRARY_AUTOMOUNT=false
     volumes:
-      # Local app state lives beside this Compose file and is excluded from Git.
+      # App state on the data disk; directories are created by nixos/modules/appdata.nix.
       - type: bind
-        source: ./config
+        source: /srv/appdata/cwa/config
         target: /config
         bind:
           create_host_path: false
       # This is an ingest dir, NOT a library one. Anything added here will be automatically added to your library according to the settings you have configured in CWA Settings page. All files placed here are REMOVED AFTER PROCESSING
       - type: bind
-        source: ./ingest
+        source: /srv/appdata/cwa/ingest
         target: /cwa-book-ingest
         bind:
           create_host_path: false

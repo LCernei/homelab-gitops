@@ -19,10 +19,6 @@ import {
 # Follow Debian's rolling latest Trixie generic cloud image for new VM builds.
 # The generic flavor includes the standard kernel, with broad hardware-driver support.
 # The Import content type must be enabled on PVE's `local` datastore.
-locals {
-  containers_lan_cidr = "<lan-cidr>"
-}
-
 resource "proxmox_download_file" "debian13_cloud_image" {
   content_type = "import"
   datastore_id = "local"
@@ -66,7 +62,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
 
     wait_for_ip {
       ipv4  = true
-      cidrs = [local.containers_lan_cidr]
+      cidrs = [local.network.lan_cidr]
     }
   }
 
@@ -110,12 +106,12 @@ resource "proxmox_virtual_environment_vm" "containers" {
   network_device {
     bridge      = "vmbr0"
     model       = "virtio"
-    mac_address = "<containers-mac>"
+    mac_address = local.network.containers_mac_address
   }
 
   hostpci {
     device  = "hostpci0"
-    mapping = "iGPU"
+    mapping = proxmox_hardware_mapping_pci.igpu.name
     rombar  = true
   }
 
@@ -125,6 +121,6 @@ output "containers_ipv4" {
   description = "Containers VM guest-agent IPv4 address in the LAN CIDR, for Ansible targeting."
   value = try(one([
     for address in flatten(proxmox_virtual_environment_vm.containers.ipv4_addresses) : address
-    if cidrcontains(local.containers_lan_cidr, address)
+    if cidrcontains(local.network.lan_cidr, address)
   ]), null)
 }

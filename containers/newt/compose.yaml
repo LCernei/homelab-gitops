@@ -1,15 +1,15 @@
 name: newt
 services:
   newt:
-    image: fosrl/newt:latest
+    image: fosrl/newt:1.20.1
     container_name: newt
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
-    environment:
-      - PANGOLIN_ENDPOINT
-      - NEWT_ID
-      - NEWT_SECRET
+    # PANGOLIN_ENDPOINT, NEWT_ID, NEWT_SECRET, rendered by sops-nix.
+    env_file:
+      - path: /run/compose-env/newt.env
+        required: true
     networks:
       - default
       - ingress

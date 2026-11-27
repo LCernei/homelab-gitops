@@ -1,48 +1,44 @@
+# Started by komodo.service (nixos/modules/komodo.nix) with
+# --project-directory /srv/appdata/komodo. Secrets: /run/compose-env/komodo.env (sops-nix).
+# Directories and ownership come from nixos/modules/appdata.nix.
 name: komodo
 services:
-  init-permissions:
-    image: alpine:latest
-    command: ["sh", "-c", "chown -R 1000:1000 /keys && chmod 700 /keys && chown 1000:1000 /backups && chmod 770 /backups"]
-    network_mode: none
-    volumes:
-      - ./keys:/keys
-      - ./backups:/backups
-
   mongo:
-    image: mongo
+    image: mongo:9.0.8
     container_name: komodo-mongo
     labels:
       komodo.skip: ""
     command: --quiet --wiredTigerCacheSizeGB 0.25
     restart: unless-stopped
-    volumes:
-      - ./mongo/data:/data/db
-      - ./mongo/configdb:/data/configdb
+    env_file:
+      - path: /run/compose-env/komodo.env
+        required: true
     environment:
       MONGO_INITDB_ROOT_USERNAME: komodo
-      MONGO_INITDB_ROOT_PASSWORD: ${KOMODO_DATABASE_PASSWORD:?Add KOMODO_DATABASE_PASSWORD to Ansible Vault}
+    volumes:
+      - /srv/appdata/komodo/mongo/data:/data/db
+      - /srv/appdata/komodo/mongo/configdb:/data/configdb
 
   core:
-    image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2}
+    image: ghcr.io/moghtech/komodo-core:2.3.4
     container_name: komodo-core
     init: true
     restart: unless-stopped
     depends_on:
       mongo:
         condition: service_started
-      init-permissions:
-        condition: service_completed_successfully
     ports:
       - "9120:9120"
+    env_file:
+      - path: /run/compose-env/komodo.env
+        required: true
     environment:
       KOMODO_DATABASE_ADDRESS: mongo:27017
       KOMODO_DATABASE_USERNAME: komodo
-      KOMODO_DATABASE_PASSWORD: ${KOMODO_DATABASE_PASSWORD:?Add KOMODO_DATABASE_PASSWORD to Ansible Vault}
       KOMODO_DATABASE_DB_NAME: komodo
       KOMODO_PERIPHERY_PUBLIC_KEY: file:/config/keys/periphery.pub
       KOMODO_LOCAL_AUTH: "true"
       KOMODO_INIT_ADMIN_USERNAME: admin
-      KOMODO_INIT_ADMIN_PASSWORD: ${KOMODO_INIT_ADMIN_PASSWORD:?Add KOMODO_INIT_ADMIN_PASSWORD to Ansible Vault}
       KOMODO_FIRST_SERVER_NAME: containers
       KOMODO_DISABLE_USER_REGISTRATION: "true"
       KOMODO_MONITORING_INTERVAL: 1-min
@@ -52,18 +48,18 @@ services:
       - "1000"
     volumes:
       - type: bind
-        source: ./keys
+        source: /srv/appdata/komodo/keys
         target: /config/keys
         bind:
           create_host_path: false
       - type: bind
-        source: ./backups
+        source: /srv/appdata/komodo/backups
         target: /backups
         bind:
           create_host_path: false
 
   periphery:
-    image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
+    image: ghcr.io/moghtech/komodo-periphery:2.3.4
     container_name: komodo-periphery
     init: true
     restart: unless-stopped
@@ -73,24 +69,37 @@ services:
       PERIPHERY_CORE_ADDRESS: ws://core:9120
       PERIPHERY_CONNECT_AS: containers
       PERIPHERY_CORE_PUBLIC_KEYS: file:/config/keys/core.pub
-      PERIPHERY_ROOT_DIRECTORY: /home/debian/bootstrap/komodo
-      PERIPHERY_REPO_DIR: /home/debian
+      # Repo clones (repos/) and stack run directories (stacks/). Regenerable.
+      PERIPHERY_ROOT_DIRECTORY: /srv/komodo
       PERIPHERY_STATS_POLLING_RATE: 1-min
       PERIPHERY_CONTAINER_STATS_POLLING_RATE: 1-min
       TZ: Europe/Chisinau
     volumes:
       - type: bind
-        source: ./keys
+        source: /srv/appdata/komodo/keys
         target: /config/keys
         bind:
           create_host_path: false
       - /var/run/docker.sock:/var/run/docker.sock
       - /proc:/proc
-      - /home/debian/bootstrap/komodo:/home/debian/bootstrap/komodo
-      # Mount the parent: Komodo's Clone action removes/recreates the checkout.
-      # A bind directly on the checkout would make its root a busy mountpoint.
+      # Same-path binds: Periphery runs `docker compose` against the host daemon, so
+      # Compose files and env_file paths must resolve identically inside and outside.
+      # Komodo's Clone action recreates repos/<name>, so bind the root, not the checkout.
       - type: bind
-        source: /home/debian
-        target: /home/debian
+        source: /srv/komodo
+        target: /srv/komodo
+        bind:
+          create_host_path: false
+      # App env files: symlinks into /run/secrets.d/<generation> (see nixos/modules/secrets.nix).
+      - type: bind
+        source: /run/compose-env
+        target: /run/compose-env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /run/secrets.d
+        target: /run/secrets.d
+        read_only: true
         bind:
           create_host_path: false

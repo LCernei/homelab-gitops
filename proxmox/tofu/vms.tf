@@ -60,7 +60,7 @@ resource "proxmox_virtual_environment_vm" "haos" {
   network_device {
     bridge      = "vmbr0"
     model       = "virtio"
-    mac_address = "<haos-mac>"
+    mac_address = local.network.haos_mac_address
   }
 
   serial_device {
