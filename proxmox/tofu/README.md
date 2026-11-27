@@ -6,14 +6,14 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 |---|---|
 | `host.tf` | APT repos (no-subscription on, enterprise PVE/Ceph off), DNS, time zone, `vmbr0` on `nic0` |
 | `access.tf` | `tofu@pve` user and its Administrator ACL on `/` (the token itself is unmanaged) |
-| `storage.tf` | `local` (adds `snippets`, `import`) and `local-lvm` |
+| `storage.tf` | `local` (adds `snippets`, `import`) and `local-zfs` |
 | `hardware_mappings.tf` | PCI mapping `iGPU` (VM 200) and USB mapping `haos-radio` (VM 201) |
 | `haos_vm.tf` | HAOS VM 201 and the one-time HAOS image upload |
 | `containers_vm.tf` | NixOS containers VM 200 (Debian cloud image as the nixos-anywhere bootstrap) |
 | `backups.tf` | PBS storage and nightly backup job; nothing is created while `pbs` is null |
 | `network.tf` | Reads `homelab-secrets/network.json` (addresses, MACs) |
 
-Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-lvm`, `tofu@pve`). Everything else is created.
+Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve`). Everything else is created.
 
 ## Inputs
 
@@ -30,14 +30,14 @@ Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr
 
 ## After a reinstall
 
-1. Archive the old host's `terraform.tfstate` and `terraform.tfstate.backup` outside Git (they describe the old, wiped host), then remove them from this directory. Never commit state.
+1. Start with no state in this directory (the old host's state was deleted on 2026-11-27). Never commit state.
 2. `tofu init -lockfile=readonly`, `tofu validate`.
 3. **Host first.** Plan only the host layer and review it:
 
    ```sh
    sops exec-env ../../../homelab-secrets/proxmox.yaml 'tofu plan -out=host.tfplan \
      -target=proxmox_network_linux_bridge.vmbr0 -target=proxmox_storage_directory.local \
-     -target=proxmox_storage_lvmthin.local_lvm -target=proxmox_virtual_environment_user.tofu \
+     -target=proxmox_storage_zfspool.local_zfs -target=proxmox_virtual_environment_user.tofu \
      -target=proxmox_acl.tofu_admin -target=proxmox_apt_standard_repository.no_subscription \
      -target=proxmox_apt_repository.enterprise -target=proxmox_apt_repository.ceph_enterprise \
      -target=proxmox_virtual_environment_dns.node -target=proxmox_virtual_environment_time.node \

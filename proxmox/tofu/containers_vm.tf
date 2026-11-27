@@ -68,7 +68,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   machine = "q35"
 
   efi_disk {
-    datastore_id      = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id      = proxmox_storage_zfspool.local_zfs.id
     file_format       = "raw"
     type              = "4m"
     pre_enrolled_keys = false
@@ -79,7 +79,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   boot_order    = ["scsi0"]
 
   disk {
-    datastore_id = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id = proxmox_storage_zfspool.local_zfs.id
     import_from  = proxmox_download_file.debian13_cloud_image.id
     interface    = "scsi0"
     size         = 40
@@ -89,10 +89,10 @@ resource "proxmox_virtual_environment_vm" "containers" {
   }
 
   # App data disk, mounted at /srv by label "appdata" (nixos/modules/appdata.nix).
-  # Formatted once by hand in Phase 3; disko never touches it. Thin-provisioned
-  # on local-lvm, so only used space counts. Grow later with a larger size.
+  # Formatted once by hand in Phase 3; disko never touches it. Sparse zvol
+  # on local-zfs, so only used space counts. Grow later with a larger size.
   disk {
-    datastore_id = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id = proxmox_storage_zfspool.local_zfs.id
     interface    = "scsi1"
     file_format  = "raw"
     size         = 50
@@ -102,7 +102,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   }
 
   initialization {
-    datastore_id      = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id      = proxmox_storage_zfspool.local_zfs.id
     interface         = "ide2"
     user_data_file_id = proxmox_virtual_environment_file.containers_cloud_init.id
 

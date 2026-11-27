@@ -25,7 +25,7 @@ AMI Aptio, BIOS `G3_Plus` built 2024-11-06; Intel N150 (4 E-cores), 16 GiB at 32
 | Boot | Fast Boot | Disabled | Keeps USB available for installer and setup. |
 | Boot | Boot order | Proxmox entry first after install | Use the one-time boot menu (F7) for the installer. |
 | Security | Admin / User password, TCG (OPAL) drive password | None | A user or drive password blocks unattended boot after power loss. |
-| Security | Secure Boot | Unchanged | PVE 9 boots with its signed shim; full-device iGPU passthrough needs no extra modules. |
+| Security | Secure Boot | Disabled (user-confirmed 2026-11-27) | Required for systemd-boot on the ZFS install; with Secure Boot on, PVE falls back to shim + GRUB. |
 | Advanced | Wake on Power (Automatic On) | S0 State (was S5) | Powers on after power loss. |
 | Advanced | USB Boot / Wake on LAN | Enabled / Enabled | Installer and recovery; harmless. |
 | Advanced → CPU Configuration | Intel VMX Virtualization | Enabled | Required for VMs. |

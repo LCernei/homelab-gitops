@@ -27,11 +27,15 @@ dns = "@DNS_SERVER@"
 # which is what vmbr0 uses (proxmox/tofu/host.tf).
 
 [disk-setup]
-filesystem = "ext4"
+# ZFS root: on UEFI with Secure Boot off, the installer sets up systemd-boot
+# (proxmox-boot-tool) instead of GRUB. Pool `rpool`; guest disks are zvols on
+# `rpool/data` (storage `local-zfs`). No swap partition on ZFS installs.
+filesystem = "zfs"
+zfs.raid = "raid0"
+# Cap the ARC at 2 GiB (value in MiB): the 16 GiB host also runs VM 200 (6 GiB) and HAOS (2 GiB).
+zfs.arc-max = 2048
 # Match the internal NVMe by model, so the USB installer stick can never be picked.
 filter.ID_MODEL = "CT500T500SSD8"
-# LVM sizes: installer defaults (swap 4-8 GiB, root <= 1/4 disk, rest is the
-# local-lvm thin pool `pve/data`), as on the old host.
 
 [first-boot]
 source = "from-iso"

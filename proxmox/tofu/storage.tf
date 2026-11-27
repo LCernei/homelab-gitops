@@ -1,5 +1,6 @@
-# Storage of the reinstalled host. The installer creates `local` and `local-lvm`
-# (ext4 + LVM-thin, proxmox/install/answer.toml); OpenTofu adopts and adjusts them.
+# Storage of the reinstalled host. The ZFS install (proxmox/install/answer.toml) creates
+# `local` (directory on rpool/var-lib-vz) and `local-zfs` (zvols on rpool/data);
+# OpenTofu adopts and adjusts them.
 
 # --- Imports: objects the installer creates ---
 
@@ -9,8 +10,8 @@ import {
 }
 
 import {
-  to = proxmox_storage_lvmthin.local_lvm
-  id = "local-lvm"
+  to = proxmox_storage_zfspool.local_zfs
+  id = "local-zfs"
 }
 
 # --- Desired state ---
@@ -33,13 +34,13 @@ resource "proxmox_storage_directory" "local" {
   }
 }
 
-# Thin pool for guest disks, as created by the installer.
-resource "proxmox_storage_lvmthin" "local_lvm" {
-  id           = "local-lvm"
-  volume_group = "pve"
-  thin_pool    = "data"
-  content      = ["images", "rootdir"]
-  nodes        = []
+# Guest disks as sparse zvols, as created by the installer.
+resource "proxmox_storage_zfspool" "local_zfs" {
+  id             = "local-zfs"
+  zfs_pool       = "rpool/data"
+  content        = ["images", "rootdir"]
+  thin_provision = true
+  nodes          = []
 
   lifecycle {
     prevent_destroy = true

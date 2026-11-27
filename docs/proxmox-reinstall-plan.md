@@ -14,7 +14,7 @@ Status: **planned** (2026-11-27). Nothing in this document is applied. The old h
 |---|---|---|
 | 1. Install | PVE automated installer, `proxmox/install/answer.toml` (prepared with `proxmox-auto-install-assistant`) | Disk and filesystem, hostname/FQDN, static network, timezone, keyboard, root password hash, root SSH keys |
 | 2. First boot | `[first-boot]` hook script in the ISO (`proxmox/install/first-boot.sh`) | Minimal bootstrap only: create the OpenTofu API user, ACL and token, then hand over. Kept tiny and idempotent. APT repos moved to OpenTofu (`host.tf`). |
-| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/time (`/etc/hosts` stays with the installer), `vmbr0`, storage (`local`, `local-lvm`, NFS/PBS), PCI/USB mappings, users/roles/ACLs, backup jobs |
+| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/time (`/etc/hosts` stays with the installer), `vmbr0`, storage (`local`, `local-zfs`, NFS/PBS), PCI/USB mappings, users/roles/ACLs, backup jobs |
 | 4. Guests | OpenTofu `proxmox/tofu` | HAOS VM 201, containers VM 200 (see the NixOS plan) |
 | 5. Guest contents | HAOS backup restore; NixOS flake for VM 200 | Not part of the host |
 
@@ -24,7 +24,7 @@ Things the API cannot set stay as short manual steps in [recovery](recovery.md):
 
 From the docs and a read-only capture on 2026-11-27:
 
-- Node `gmktecpve`, PVE 9.2.3, kernel `7.0.6-2-pve`, systemd-boot (UEFI).
+- Node `gmktecpve`, PVE 9.2.3, kernel `7.0.6-2-pve`, UEFI, systemd-boot on ext4 + LVM: switched from GRUB by hand after install with tweaks from the Proxmox forums (user-reported 2026-11-27; steps not recorded). The reinstall gets systemd-boot from the installer instead (ZFS root).
 - Single NVMe `CT500T500SSD8` (500 GB). Current layout: ext4 root on LVM, `local` at `/var/lib/vz`, `local-lvm` thin pool `pve/data`.
 - Network: `vmbr0` on `nic0`, `<pve-address>/24`, gateway `<gateway>`. DNS server `<gateway>` (the router; verified 2026-11-27).
 - iGPU mapping `iGPU`: now declared in [`proxmox/tofu/hardware_mappings.tf`](../proxmox/tofu/hardware_mappings.tf). No IOMMU cmdline or vfio overrides were present; PVE binds `vfio-pci` at VM start.
@@ -35,7 +35,7 @@ From the docs and a read-only capture on 2026-11-27:
 
 | Topic | Decision |
 |---|---|
-| Filesystem | **ext4 + LVM-thin** (same as today). ZFS on a single disk adds RAM pressure on a 16 GB host for little gain; VM safety comes from PBS. |
+| Filesystem / boot | **Single-disk ZFS (`raid0`), systemd-boot** (changed 2026-11-27, user: no GRUB). The installer uses systemd-boot via `proxmox-boot-tool` only for ZFS/Btrfs root on UEFI with Secure Boot off (user-confirmed off); ext4 + LVM always gets GRUB. ARC capped at 2 GiB (`zfs.arc-max`); guest disks are sparse zvols on `local-zfs`; no swap. Costs: more NVMe writes and RAM than LVM-thin. ZFS on one disk gives checksums and snapshots, not redundancy: VM safety still comes from PBS. |
 | Install media | Answer file embedded in the ISO (`--fetch-from iso`); no answer server needed. `proxmox-auto-install-assistant` 9.2.5 from nixpkgs (in `devenv.nix`). |
 | Network | Static address from the answer file (as before), not DHCP: the API endpoint, SSH and the provider all depend on it before any DNS exists. |
 | Hostname | Node renamed `gmktecpve` → **`pve`**, FQDN `pve.<domain>`: a subdomain of a domain the user owns, kept in `homelab-secrets/network.json` (`domain`), not in this repo (user choice 2026-11-27). It allows split DNS and real Let's Encrypt certificates later. No DNS record exists yet: use the IP address until one does. The TLD is HSTS-preloaded, so browsers use HTTPS only for these names (plain-HTTP UIs such as HAOS `:8123` need the IP or a TLS proxy). |
@@ -57,7 +57,7 @@ proxmox/
 │   └── README.md            # how to build the ISO and install
 └── tofu/
     ├── host.tf              # apt repos, dns, hosts, time, vmbr0
-    ├── storage.tf           # local, local-lvm, pbs (+ nfs if needed)
+    ├── storage.tf           # local, local-zfs (pbs in backups.tf)
     ├── hardware_mappings.tf # iGPU (done), HAOS USB dongle
     ├── access.tf            # tofu user, role, ACLs
     ├── backups.tf           # PBS storage + job (off while var.pbs is null)
@@ -82,11 +82,11 @@ proxmox/
 
 ### Phase 1: Write the install and host definitions (repo only)
 - [x] `answer.toml` + `first-boot.sh` + `build-iso.sh`; [ISO build instructions](../proxmox/install/README.md) (2026-11-27). The build script reads addresses from `homelab-secrets/network.json` and the hash from `proxmox.yaml`. `validate-answer` (9.2.5) passed on the template with placeholder values; a real ISO has not been built.
-- [x] OpenTofu (2026-11-27): `host.tf`, `access.tf`, `storage.tf` (imports only for what the installer creates: `local`, `local-lvm`, `vmbr0`, plus `tofu@pve` from first-boot), USB mapping `haos-radio`, `backups.tf` (gated on `var.pbs`), `haos_vm.tf` (was `vms.tf`). [README](../proxmox/tofu/README.md) rewritten with the post-reinstall order (host → HAOS → VM 200).
+- [x] OpenTofu (2026-11-27): `host.tf`, `access.tf`, `storage.tf` (imports only for what the installer creates: `local`, `local-zfs`, `vmbr0`, plus `tofu@pve` from first-boot), USB mapping `haos-radio`, `backups.tf` (gated on `var.pbs`), `haos_vm.tf` (was `vms.tf`). [README](../proxmox/tofu/README.md) rewritten with the post-reinstall order (host → HAOS → VM 200).
 - [x] Remove import blocks (VM 201 import dropped; VM 200 imports were removed earlier). The Debian cloud-image and snippet resources stay: VM 200 still boots them once as the nixos-anywhere bootstrap (NixOS plan Phase 5 decides).
 - [x] Add `proxmox.yaml` to `homelab-secrets` with `root_password_hash` (user, 2026-11-27; encrypted to the admin key). `TF_VAR_proxmox_api_token` is added after the install (Phase 2), `TF_VAR_pbs_password` with PBS (Phase 4).
 - [x] `tofu fmt -check`, `tofu validate` (2026-11-27, provider 0.121.0, no warnings).
-- [ ] Archive the old host's `terraform.tfstate*` outside Git, then delete them from `proxmox/tofu/` (user).
+- [x] Delete the old host's `proxmox/tofu/terraform.tfstate*` (2026-11-27, user decision: not archived; the old host is wiped). `truenas/tofu` state is untouched.
 - [ ] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script.
 
 ### Phase 2: Reinstall (authorized downtime: HAOS and all apps offline)
@@ -111,5 +111,6 @@ proxmox/
 
 - APT resources: `host.tf` assumes PVE 9's deb822 files `/etc/apt/sources.list.d/pve-enterprise.sources` and `ceph.sources`, entry index 0.
 - `proxmox_virtual_environment_file` with `content_type = "import"` for the HAOS upload (validated against the schema, not yet run).
+- `proxmox-boot-tool status` reports systemd-boot, and `arc_summary` shows the 2 GiB ARC cap.
 - The NIC is named `nic0` without a pinning section in the answer file (PVE 9 default).
 - The first-boot hook output location; `first-boot.sh` assumes `pvesh`/`pveum` work at `ordering = "fully-up"`.

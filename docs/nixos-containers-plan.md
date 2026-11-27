@@ -162,7 +162,7 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 ```
 
 ### Phase 2: OpenTofu changes (plan reviewed, not applied)
-- [x] Add the `scsi1` data disk and the SCSI controller change to `containers_vm.tf` (2026-11-27): 50 GiB thin on `local-lvm`, `discard`/`ssd`/`iothread` on both disks, `virtio-scsi-single`.
+- [x] Add the `scsi1` data disk and the SCSI controller change to `containers_vm.tf` (2026-11-27): 50 GiB thin on `local-lvm` (now a sparse zvol on `local-zfs`: the reinstalled host uses ZFS), `discard`/`ssd`/`iothread` on both disks, `virtio-scsi-single`.
 - [x] Switch VM 200 to UEFI for systemd-boot (2026-11-27): `bios = "ovmf"`, `machine = "q35"` (the old VM used the default `pc`), raw 4m `efi_disk` without pre-enrolled keys (Secure Boot off), `pcie = true` on the iGPU. Tags `containers`, `nixos`.
 - [x] Add the `data/backups/containers` dataset + NFS share in `truenas/tofu/containers_backup.tf` (2026-11-27): `1000:1000` mode `770`, export restricted to `containers_address`, all clients mapped to `homelab` (restic runs as root on the VM).
 - [x] TrueNAS plan reviewed and applied (user, 2026-11-27): 3 added, 0 changed, 0 destroyed; NFS share ID 11, import blocks added for recovery.

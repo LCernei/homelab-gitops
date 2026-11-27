@@ -4,7 +4,7 @@ Builds a Proxmox VE installer ISO that installs node `pve` (`pve.<domain>`) with
 
 | File | Purpose |
 |---|---|
-| [`answer.toml`](answer.toml) | Answer-file template: ext4 + LVM-thin on the internal NVMe (matched by model), static address, time zone, root SSH key. `@NAME@` placeholders are filled at build time. |
+| [`answer.toml`](answer.toml) | Answer-file template: single-disk ZFS on the internal NVMe (matched by model; systemd-boot, ARC capped at 2 GiB), static address, time zone, root SSH key. `@NAME@` placeholders are filled at build time. |
 | [`first-boot.sh`](first-boot.sh) | Runs once after the first boot: creates `tofu@pve` (Administrator on `/`) and its API token `tofu@pve!tofu`, written to `/root/tofu-token.json` (mode 600). |
 | [`build-iso.sh`](build-iso.sh) | Renders the answer file from `homelab-secrets`, validates it, embeds it and the first-boot script into the ISO. |
 

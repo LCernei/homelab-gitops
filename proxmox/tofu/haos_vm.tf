@@ -67,7 +67,7 @@ resource "proxmox_virtual_environment_vm" "haos" {
 
   # HAOS does not support Secure Boot: no pre-enrolled keys.
   efi_disk {
-    datastore_id      = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id      = proxmox_storage_zfspool.local_zfs.id
     file_format       = "raw"
     type              = "4m"
     pre_enrolled_keys = false
@@ -78,7 +78,7 @@ resource "proxmox_virtual_environment_vm" "haos" {
   tablet_device = false
 
   disk {
-    datastore_id = proxmox_storage_lvmthin.local_lvm.id
+    datastore_id = proxmox_storage_zfspool.local_zfs.id
     import_from  = "${proxmox_storage_directory.local.id}:import/haos.qcow2"
     interface    = "scsi0"
     size         = 32
