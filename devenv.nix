@@ -14,6 +14,9 @@ in
     pkgs.ssh-to-age
     pkgs.nixos-anywhere
     pkgs.gitleaks
+    # Proxmox reinstall: unattended-installer ISO (proxmox/install), root password hash.
+    pkgs.proxmox-auto-install-assistant
+    pkgs.mkpasswd
   ];
 
   # Ansible from PyPI in a project venv (.devenv/state/venv): nixpkgs lags behind

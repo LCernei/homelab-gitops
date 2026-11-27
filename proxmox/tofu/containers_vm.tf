@@ -6,24 +6,19 @@
 
 # Follow Debian's rolling latest Trixie generic cloud image for new VM builds.
 # The generic flavor includes the standard kernel, with broad hardware-driver support.
-# The Import content type must be enabled on PVE's `local` datastore.
 resource "proxmox_download_file" "debian13_cloud_image" {
   content_type = "import"
-  datastore_id = "local"
+  datastore_id = proxmox_storage_directory.local.id
   node_name    = var.proxmox_node_name
   file_name    = "debian-13-generic-amd64.qcow2"
   url          = "https://ftp5.gwdg.de/pub/linux/debian/debian-cloud-image/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
   overwrite    = true
 }
 
-# The snippet content type must be enabled on PVE's `local` datastore.
 resource "proxmox_virtual_environment_file" "containers_cloud_init" {
   content_type = "snippets"
-  datastore_id = "local"
+  datastore_id = proxmox_storage_directory.local.id
   node_name    = var.proxmox_node_name
-
-  # Ensure local storage accepts snippets and has its content directories before upload.
-  depends_on = [proxmox_storage_directory.local]
 
   source_raw {
     data = file("${path.module}/cloud-init/debian13.yaml")
@@ -73,7 +68,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   machine = "q35"
 
   efi_disk {
-    datastore_id      = "local-lvm"
+    datastore_id      = proxmox_storage_lvmthin.local_lvm.id
     file_format       = "raw"
     type              = "4m"
     pre_enrolled_keys = false
@@ -84,7 +79,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   boot_order    = ["scsi0"]
 
   disk {
-    datastore_id = "local-lvm"
+    datastore_id = proxmox_storage_lvmthin.local_lvm.id
     import_from  = proxmox_download_file.debian13_cloud_image.id
     interface    = "scsi0"
     size         = 40
@@ -97,7 +92,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   # Formatted once by hand in Phase 3; disko never touches it. Thin-provisioned
   # on local-lvm, so only used space counts. Grow later with a larger size.
   disk {
-    datastore_id = "local-lvm"
+    datastore_id = proxmox_storage_lvmthin.local_lvm.id
     interface    = "scsi1"
     file_format  = "raw"
     size         = 50
@@ -107,7 +102,7 @@ resource "proxmox_virtual_environment_vm" "containers" {
   }
 
   initialization {
-    datastore_id      = "local-lvm"
+    datastore_id      = proxmox_storage_lvmthin.local_lvm.id
     interface         = "ide2"
     user_data_file_id = proxmox_virtual_environment_file.containers_cloud_init.id
 

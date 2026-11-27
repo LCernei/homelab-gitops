@@ -13,8 +13,8 @@ Status: **planned** (2026-11-27). Nothing in this document is applied. The old h
 | Layer | Tool | What it covers |
 |---|---|---|
 | 1. Install | PVE automated installer, `proxmox/install/answer.toml` (prepared with `proxmox-auto-install-assistant`) | Disk and filesystem, hostname/FQDN, static network, timezone, keyboard, root password hash, root SSH keys |
-| 2. First boot | `[first-boot]` hook script in the ISO (`proxmox/install/first-boot.sh`) | Minimal bootstrap only: switch to no-subscription repos, create the OpenTofu API user/role and token, then hand over. Kept tiny and idempotent. |
-| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/hosts/time, `vmbr0`, storage (`local`, `local-lvm`, NFS/PBS), PCI/USB mappings, users/roles/ACLs, backup jobs |
+| 2. First boot | `[first-boot]` hook script in the ISO (`proxmox/install/first-boot.sh`) | Minimal bootstrap only: create the OpenTofu API user, ACL and token, then hand over. Kept tiny and idempotent. APT repos moved to OpenTofu (`host.tf`). |
+| 3. Host config | OpenTofu `proxmox/tofu` (bpg provider, API) | APT repositories, DNS/time (`/etc/hosts` stays with the installer), `vmbr0`, storage (`local`, `local-lvm`, NFS/PBS), PCI/USB mappings, users/roles/ACLs, backup jobs |
 | 4. Guests | OpenTofu `proxmox/tofu` | HAOS VM 201, containers VM 200 (see the NixOS plan) |
 | 5. Guest contents | HAOS backup restore; NixOS flake for VM 200 | Not part of the host |
 
@@ -36,11 +36,13 @@ From the docs and a read-only capture on 2026-11-27:
 | Topic | Decision |
 |---|---|
 | Filesystem | **ext4 + LVM-thin** (same as today). ZFS on a single disk adds RAM pressure on a 16 GB host for little gain; VM safety comes from PBS. |
-| Install media | Answer file embedded in the ISO (`--fetch-from iso`); no answer server needed |
+| Install media | Answer file embedded in the ISO (`--fetch-from iso`); no answer server needed. `proxmox-auto-install-assistant` 9.2.5 from nixpkgs (in `devenv.nix`). |
+| Network | Static address from the answer file (as before), not DHCP: the API endpoint, SSH and the provider all depend on it before any DNS exists. |
+| Hostname | Node renamed `gmktecpve` → **`pve`**, FQDN `pve.<domain>`: a subdomain of a domain the user owns, kept in `homelab-secrets/network.json` (`domain`), not in this repo (user choice 2026-11-27). It allows split DNS and real Let's Encrypt certificates later. No DNS record exists yet: use the IP address until one does. The TLD is HSTS-preloaded, so browsers use HTTPS only for these names (plain-HTTP UIs such as HAOS `:8123` need the IP or a TLS proxy). |
 | Secrets | Root password hash, OpenTofu bootstrap/API token, PBS credentials in `homelab-secrets/proxmox.yaml` (SOPS). Injected with `sops exec-env … 'tofu apply'` as `TF_VAR_*`. The ISO is built locally and never committed. |
 | OpenTofu state | Start fresh after reinstall. Archive the old `terraform.tfstate` outside Git, then delete. Drop the import blocks for the old host. |
-| API access | Dedicated `tofu@pve` user + token with a scoped role. `root@pam` only for the first-boot bootstrap and the provider's SSH upload path. |
-| HAOS | VM 201 declared in OpenTofu (OVMF/Q35, EFI disk, serial socket, USB mapping), disk imported from the official HAOS qcow2 image, then the latest backup restored in the HA onboarding UI. |
+| API access | Dedicated `tofu@pve` user + token `tofu@pve!tofu` (no privilege separation) with **Administrator on `/`**: managing users, ACLs, storage, network and APT needs `Permissions.Modify` and `Sys.Modify`, so a scoped role would not limit anything (changed 2026-11-27). `root@pam` only for the first-boot bootstrap and the provider's SSH upload path. |
+| HAOS | VM 201 declared in OpenTofu (OVMF/Q35, EFI disk without Secure Boot keys, serial socket, USB mapping `haos-radio`), disk imported from the official HAOS qcow2 image (decompressed on the laptop and uploaded by OpenTofu: PVE's download-url cannot decompress `.xz`), then the latest backup restored in the HA onboarding UI. |
 | PBS | Recommended: PBS as a VM/app on **TrueNAS**, so VM backups survive a PVE host loss. PVE gets it as `proxmox_storage_pbs` plus a nightly `backup_job`. (Resolves the open PBS question in the NixOS plan.) |
 | Order vs. NixOS | Write the NixOS config (NixOS plan Phases 0–1) **before** wiping the host, so VM 200 comes back on NixOS directly. No interim Debian rebuild. |
 
@@ -49,20 +51,21 @@ From the docs and a read-only capture on 2026-11-27:
 ```text
 proxmox/
 ├── install/
-│   ├── answer.toml          # no secrets: password hash is substituted at ISO build time
-│   ├── first-boot.sh        # repos + tofu user/token bootstrap
-│   └── README.md            # how to build the ISO (proxmox-auto-install-assistant)
+│   ├── answer.toml          # template: addresses and password hash substituted at build time
+│   ├── build-iso.sh         # render, validate-answer, prepare-iso
+│   ├── first-boot.sh        # tofu user/ACL/token bootstrap
+│   └── README.md            # how to build the ISO and install
 └── tofu/
     ├── host.tf              # apt repos, dns, hosts, time, vmbr0
     ├── storage.tf           # local, local-lvm, pbs (+ nfs if needed)
     ├── hardware_mappings.tf # iGPU (done), HAOS USB dongle
     ├── access.tf            # tofu user, role, ACLs
-    ├── backups.tf           # PBS backup job(s)
-    ├── haos_vm.tf           # VM 201
+    ├── backups.tf           # PBS storage + job (off while var.pbs is null)
+    ├── haos_vm.tf           # VM 201 + one-time image upload
     └── containers_vm.tf     # VM 200, NixOS (from the NixOS plan)
 ```
 
-Add `proxmox-auto-install-assistant` (or run it via `nix shell`/the PVE ISO's own tooling: verify availability in nixpkgs), `sops` and `age` to `devenv.nix`.
+`proxmox-auto-install-assistant` and `mkpasswd` are in `devenv.nix` (2026-11-27); `sops` and `age` were already there.
 
 ## Phases
 
@@ -75,19 +78,20 @@ Add `proxmox-auto-install-assistant` (or run it via `nix shell`/the PVE ISO's ow
 - [x] Optional `vzdump` of VM 200/201 skipped by the user (2026-11-27).
 - [x] Record BIOS settings in `docs/recovery.md` (2026-11-27).
 - [x] Record the DNS server in `docs/recovery.md` (<gateway>, 2026-11-27).
-- [ ] Finish NixOS plan Phases 0–1 (public-repo prep, secrets repo, NixOS config), so VM 200 can be installed right after the host.
+- [x] Finish NixOS plan Phases 0–1 (public-repo prep, secrets repo, NixOS config), so VM 200 can be installed right after the host (2026-11-27; the optional `build-vm` test was skipped).
 
 ### Phase 1: Write the install and host definitions (repo only)
-- [ ] `answer.toml` + `first-boot.sh`; ISO build instructions; validate with `proxmox-auto-install-assistant validate-answer`. Take the host address, gateway and DNS from `homelab-secrets/network.json`; don't commit them in plaintext.
-- [ ] OpenTofu: `host.tf`, `access.tf`, `storage.tf` (rewrite without imports), USB mapping, `backups.tf`, `haos_vm.tf`.
-- [ ] Remove import blocks and the Debian cloud-init resources that the NixOS plan replaces.
-- [ ] Add `proxmox.yaml` (root password hash, API token, PBS credentials) to `homelab-secrets`.
-- [ ] `tofu fmt -check`, `tofu validate`.
+- [x] `answer.toml` + `first-boot.sh` + `build-iso.sh`; [ISO build instructions](../proxmox/install/README.md) (2026-11-27). The build script reads addresses from `homelab-secrets/network.json` and the hash from `proxmox.yaml`. `validate-answer` (9.2.5) passed on the template with placeholder values; a real ISO has not been built.
+- [x] OpenTofu (2026-11-27): `host.tf`, `access.tf`, `storage.tf` (imports only for what the installer creates: `local`, `local-lvm`, `vmbr0`, plus `tofu@pve` from first-boot), USB mapping `haos-radio`, `backups.tf` (gated on `var.pbs`), `haos_vm.tf` (was `vms.tf`). [README](../proxmox/tofu/README.md) rewritten with the post-reinstall order (host → HAOS → VM 200).
+- [x] Remove import blocks (VM 201 import dropped; VM 200 imports were removed earlier). The Debian cloud-image and snippet resources stay: VM 200 still boots them once as the nixos-anywhere bootstrap (NixOS plan Phase 5 decides).
+- [x] Add `proxmox.yaml` to `homelab-secrets` with `root_password_hash` (user, 2026-11-27; encrypted to the admin key). `TF_VAR_proxmox_api_token` is added after the install (Phase 2), `TF_VAR_pbs_password` with PBS (Phase 4).
+- [x] `tofu fmt -check`, `tofu validate` (2026-11-27, provider 0.121.0, no warnings).
+- [ ] Archive the old host's `terraform.tfstate*` outside Git, then delete them from `proxmox/tofu/` (user).
 - [ ] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script.
 
 ### Phase 2: Reinstall (authorized downtime: HAOS and all apps offline)
 - [ ] Shut down guests; boot the prepared ISO; let the unattended install finish.
-- [ ] Verify SSH with the key and the web UI; confirm first-boot created the OpenTofu token.
+- [ ] Verify SSH with the key and the web UI; confirm first-boot created the OpenTofu token; copy it into `proxmox.yaml` and delete `/root/tofu-token.json`.
 - [ ] `tofu plan` with fresh state: expect only additions; review, then apply host config and the PCI/USB mappings.
 
 ### Phase 3: Restore guests
@@ -100,7 +104,12 @@ Add `proxmox-auto-install-assistant` (or run it via `nix shell`/the PVE ISO's ow
 
 ## Open questions
 
-- PBS placement: TrueNAS (recommended) or a VM on PVE with an NFS datastore?
-- Should the answer file use DHCP with a router reservation instead of a static address?
-- Is `proxmox-auto-install-assistant` available in nixpkgs, or must the ISO be prepared on PVE / in a Debian container?
-- HAOS image: confirm the bpg `download_file` resource can decompress the official `.qcow2.xz` image, or pre-decompress it.
+- PBS placement: TrueNAS (recommended) or a VM on PVE with an NFS datastore? `backups.tf` takes either through `var.pbs`.
+- Resolved 2026-11-27: static address (see Decisions); `proxmox-auto-install-assistant` is in nixpkgs; `download_file` supports only gz/lzo/zst/bz2, so the HAOS image is pre-decompressed.
+
+## To check after the reinstall
+
+- APT resources: `host.tf` assumes PVE 9's deb822 files `/etc/apt/sources.list.d/pve-enterprise.sources` and `ceph.sources`, entry index 0.
+- `proxmox_virtual_environment_file` with `content_type = "import"` for the HAOS upload (validated against the schema, not yet run).
+- The NIC is named `nic0` without a pinning section in the answer file (PVE 9 default).
+- The first-boot hook output location; `first-boot.sh` assumes `pvesh`/`pveum` work at `ordering = "fully-up"`.

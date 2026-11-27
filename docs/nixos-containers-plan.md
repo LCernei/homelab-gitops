@@ -117,7 +117,7 @@ For CWA, Jellyfin, qBittorrent and Newt:
 
 ### Phase 0: Prepare for a public repository
 - [x] Run a content secret scan over the full history (`gitleaks git`); fix findings before publishing. (2026-11-27: gitleaks 8.30.1, 11 commits and working tree, no findings; no state, tfvars, vault ciphertext or keys ever committed.)
-- [x] Review docs for details you don't want public (2026-11-27). Removed the PVE NIC MAC (never committed). LAN addresses and VM MACs moved to `homelab-secrets/network.json`; docs use placeholders, OpenTofu reads the file (`tofu validate` passes, values unchanged; a user-run plan is still to confirm no changes). Kept: timezone, hardware models, GitHub username, LICENSE name. `ansible/vars/nas.yml` still has the NAS address; it is deleted in Phase 5.
+- [x] Review docs for details you don't want public (2026-11-27). Removed the PVE NIC MAC (never committed). LAN addresses and VM MACs moved to `homelab-secrets/network.json`; docs use placeholders, OpenTofu reads the file (`tofu validate` passes, values unchanged; a user-run plan is still to confirm no changes). Kept: timezone, hardware models, GitHub username, LICENSE name, commit author names and emails (no author rewrite, user decision 2026-11-27). `ansible/vars/nas.yml` still has the NAS address; it is deleted in Phase 5.
 - [x] Create the private `homelab-secrets` repo (2026-11-27, `~/Projects/homelab-secrets`, README and .gitignore only); generate the admin age key (2026-11-27, public key `age1eh8qz6d3vt8tvhc7x2mns73rqg5qsmnqzdr8sgwtrayyqx3nfy0qen6jpk`).
 - [x] Back up `~/.config/sops/age/keys.txt` in Bitwarden (user, 2026-11-27).
 - [x] Add `sops`, `age`, `ssh-to-age`, `nixos-anywhere` (plus `gitleaks`) to `devenv.nix` (2026-11-27).

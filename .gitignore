@@ -26,6 +26,10 @@ ansible/vault/*.yml
 !/bootstrap/*/compose.yaml
 !/bootstrap/*/.env.example
 
+# Rendered Proxmox answer file and installer ISOs (contain the root password hash)
+proxmox/install/build/
+*.iso
+
 # Never commit a plaintext TrueNAS configuration export
 truenas/*.db
 truenas/*.tar

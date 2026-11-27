@@ -1,0 +1,39 @@
+# Proxmox VE automated-installer answer file (template).
+# Rendered by build-iso.sh: @NAME@ placeholders are filled from
+# homelab-secrets/network.json (addresses) and homelab-secrets/proxmox.yaml
+# (root password hash). Never commit the rendered file.
+# Format: https://pve.proxmox.com/wiki/Automated_Installation (kebab-case keys, PVE >= 8.4).
+
+[global]
+keyboard = "en-us"
+country = "md"
+fqdn = "pve.@DOMAIN@"
+mailto = "root@localhost"
+timezone = "Europe/Chisinau"
+root-password-hashed = "@ROOT_PASSWORD_HASH@"
+# Laptop key (also published at github.com/LCernei.keys; same as nixos/modules/users.nix).
+root-ssh-keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILLiuwJMXXgIzkye+AxzUQyvhHhyW++QsAU8eMwrmsge",
+]
+# Drop to a shell on error instead of looping: the host is reachable at the console.
+reboot-on-error = false
+
+[network]
+source = "from-answer"
+cidr = "@PVE_CIDR@"
+gateway = "@GATEWAY@"
+dns = "@DNS_SERVER@"
+# Single onboard NIC (Intel I226-V). Without pinning config PVE 9 names it nic0,
+# which is what vmbr0 uses (proxmox/tofu/host.tf).
+
+[disk-setup]
+filesystem = "ext4"
+# Match the internal NVMe by model, so the USB installer stick can never be picked.
+filter.ID_MODEL = "CT500T500SSD8"
+# LVM sizes: installer defaults (swap 4-8 GiB, root <= 1/4 disk, rest is the
+# local-lvm thin pool `pve/data`), as on the old host.
+
+[first-boot]
+source = "from-iso"
+# pveum needs pmxcfs and pveproxy up.
+ordering = "fully-up"

@@ -23,3 +23,18 @@ resource "proxmox_hardware_mapping_pci" "igpu" {
 
   mediated_devices = false
 }
+
+# USB mapping for the HAOS radio dongle (1a86:55d4, WCH CH9102 USB serial), by device
+# ID so it survives a port change. The old VM used a raw `usb0: host=1a86:55d4`, which
+# only root@pam may set; a mapping works with the tofu@pve token.
+resource "proxmox_hardware_mapping_usb" "haos_radio" {
+  name    = "haos-radio"
+  comment = "USB radio dongle for Home Assistant (VM 201)"
+
+  map = [
+    {
+      id   = "1a86:55d4"
+      node = var.proxmox_node_name
+    },
+  ]
+}

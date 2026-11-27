@@ -1,10 +1,15 @@
+locals {
+  proxmox_endpoint = coalesce(var.proxmox_endpoint, "https://${local.network.pve_address}:8006/")
+}
+
 provider "proxmox" {
-  endpoint  = var.proxmox_endpoint
+  endpoint  = local.proxmox_endpoint
   api_token = var.proxmox_api_token
   insecure  = var.proxmox_insecure
 
-  # The provider uses SSH to upload the Cloud-Init snippet to PVE storage.
-  # Keep the private key in your local SSH agent; it does not belong in Git.
+  # The provider uses SSH as root for uploads the API cannot do (the Cloud-Init
+  # snippet). The installer authorizes the laptop key for root (answer.toml);
+  # keep that key in the local SSH agent.
   ssh {
     agent    = true
     username = "root"
