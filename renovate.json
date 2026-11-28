@@ -1,8 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    ":dependencyDashboard"
+    "config:recommended"
   ],
   "timezone": "Europe/Chisinau",
   "schedule": [
@@ -11,11 +10,6 @@
   "enabledManagers": [
     "docker-compose"
   ],
-  "docker-compose": {
-    "managerFilePatterns": [
-      "/(^|/)compose\\.ya?ml$/"
-    ]
-  },
   "packageRules": [
     {
       "description": "One PR per app stack; never automerge (Komodo deploys what lands on master).",
@@ -28,8 +22,7 @@
     {
       "description": "Komodo Core and Periphery must stay on the same version.",
       "matchPackageNames": [
-        "ghcr.io/moghtech/komodo-core",
-        "ghcr.io/moghtech/komodo-periphery"
+        "ghcr.io/moghtech/komodo-*"
       ],
       "groupName": "komodo"
     },
