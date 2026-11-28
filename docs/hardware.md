@@ -1,6 +1,6 @@
 # Hardware inventory
 
-Observed by read-only queries on 2026-11-07. Serial numbers, disk identifiers, MAC addresses, and other unique device IDs are intentionally omitted. Confirm these details after hardware changes; this is a snapshot, not live discovery.
+Observed by read-only queries on 2026-11-07; the Proxmox host was reinstalled on 2026-11-27 on the same hardware (PVE 9.3, ZFS root). Serial numbers, disk identifiers, MAC addresses, and other unique device IDs are intentionally omitted. Confirm these details after hardware changes; this is a snapshot, not live discovery.
 
 ## Proxmox server
 
@@ -11,12 +11,12 @@ Observed by read-only queries on 2026-11-07. Serial numbers, disk identifiers, M
 | CPU | Intel Processor N150, 4 cores / 4 threads |
 | Memory | 16 GB Samsung DDR4 SODIMM, 3200 MT/s; module part `M471A2K43EB1-CWE` |
 | Internal storage | 1 × Crucial T500 NVMe SSD, model `CT500T500SSD8`, 500 GB (465.8 GiB reported by Linux) |
-| Integrated graphics | Intel Alder Lake-N Graphics, PCI ID `8086:46d4`; exposed to the Debian VM through PVE mapping `iGPU` |
+| Integrated graphics | Intel Alder Lake-N Graphics, PCI ID `8086:46d4`; bound to `vfio-pci` on the host and passed to containers VM 200 through PVE mapping `iGPU` (Jellyfin hardware transcoding) |
 | Ethernet | Intel I226-V 2.5 GbE controller |
 | Wi-Fi | Realtek RTL8852BE 802.11ax controller |
 | Other onboard controllers | Intel Alder Lake-N SATA AHCI and eMMC controllers; no separate SATA/eMMC disk was listed by the host's block-device inventory |
 
-Proxmox `local` and `local-lvm` are logical storage areas on this host's single NVMe device, not independent disks or failure domains. The remaining HAOS VM disk and any future guests therefore share the same physical drive. Debian VM 200 and its experimental template 9000 were destroyed on 2026-11-11.
+Proxmox `local` (directory) and `local-zfs` (zvols) are areas of the ZFS root pool on this host's single NVMe device, not independent disks or failure domains. HAOS VM 201 and containers VM 200 share that drive.
 
 ## TrueNAS server
 
@@ -41,11 +41,11 @@ No immediate CPU or RAM mismatch is apparent for the currently listed services. 
 
 | Priority | Observation | Practical implication / follow-up |
 |---|---|---|
-| High | The PVE host has one 500 GB NVMe. `local` and `local-lvm` are areas on that same physical device, and there are no configured VM backups yet. | A failure of this SSD can take out the HAOS disk and future guests. Prioritize backups of HAOS and required container app data; consider a small number of PVE backups after measuring their size. |
-| High | TrueNAS data is a two-drive ZFS mirror, but the NAS is still a single machine and no snapshots were observed during the 2026-11-07 inspection. | The mirror tolerates one member-drive failure; it is not protection against deletion, pool/device failure, or loss of the NAS. Add snapshots and decide whether irreplaceable media needs another copy. |
+| High | The PVE host has one 500 GB NVMe; all guest disks are on it, and there are no VM-level backups (no PBS, by decision). | A failure of this SSD takes out both guests. Recovery is a rebuild from this repository plus the HAOS backups and restic app data on the NAS ([recovery](recovery.md)); both restores were tested in November 2026. |
+| High | TrueNAS data is a two-drive ZFS mirror, but the NAS is a single machine and holds every backup. Only `data/media/books` has snapshots. | The mirror tolerates one member-drive failure; it is not protection against deletion, pool failure, or loss of the NAS. Decide whether irreplaceable data needs another copy outside the NAS (`TASKS.md`). |
 | Medium | TrueNAS boots from one 500 GB NVMe. | A boot-drive failure need not destroy the separate data pool, but restoring the TrueNAS system configuration requires an external configuration export. Save that export outside the NAS. |
-| Monitor | PVE has 16 GB RAM. HAOS is assigned 2 GiB; the former Debian VM used 6 GiB. | When rebuilding VM 200, start conservatively and monitor host and guest memory/swap before adding more services or increasing allocation. |
-| Monitor | The former Debian VM had a 20 GiB virtual disk; media is stored on the NAS. | For the rebuild, consider a 32–40 GiB root disk for container images, logs, and operating-system updates; monitor free space and container log growth. |
+| Monitor | PVE has 16 GB RAM: HAOS has 2 GiB, VM 200 6 GiB, and the host's ZFS ARC is capped at 2 GiB. | Monitor host and guest memory before adding services or raising allocations. |
+| Monitor | VM 200 has a 40 GiB root disk (Nix store, container images, logs) and a 50 GiB thin data disk for `/srv`; media is on the NAS. | Monitor free space, Nix store growth and container logs; grow a disk by raising its size in OpenTofu. |
 | Tradeoff | The TrueNAS DIMM is reported as ordinary DDR5 SODIMM; ECC capability was not established. | This is not an immediate blocker for this home setup, but it means there is no confirmed ECC layer for memory-error detection/correction. The CPU/platform would also need to support ECC for an upgrade to help. |
 
 The TrueNAS hardware guide lists 8 GB as the minimum for basic operation with up to eight drives; this system has 16 GB and three NVMe devices installed (one boot device and two data-pool devices). ECC is an additional integrity defense, not a prerequisite that makes this observed configuration invalid. See the [TrueNAS 25.10 hardware guide](https://www.truenas.com/docs/scale/25.10/gettingstarted/scalehardwareguide/).

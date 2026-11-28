@@ -129,7 +129,7 @@ For CWA, Jellyfin, qBittorrent and Newt:
 - [x] Update the Komodo and app Compose files (paths, pins, env files, no init containers) (2026-11-27).
 - [x] Add `renovate.json` (2026-11-27).
 - [x] Validate (2026-11-27, real `homelab-secrets` at `5071f10`): `nix flake check`, statix/deadnix/nixfmt, `nixos-rebuild build --flake .#containers` (closure 2.6 GiB; generated units checked: Docker drop-in has `RequiresMountsFor=/srv` + the three media mounts and `SupplementaryGroups=homelab`; daemon.json has `live-restore` and the `local` log driver), `docker compose config --quiet` per file (env files stubbed). Not tested: boot under OVMF, mounts, Komodo startup.
-- [ ] Optional: boot the config in a local VM (`nixos-rebuild build-vm`) to test the mount guard and Komodo startup.
+- [x] Optional: boot the config in a local VM (`nixos-rebuild build-vm`) to test the mount guard and Komodo startup. Skipped: both were tested on the real VM in Phase 3.
 
 The old Proxmox host is broken and shut down (user-reported 2026-11-27), so the Debian VM and its Komodo are offline: nothing deploys from `master` until the NixOS VM's Komodo is set up in Phase 3. Pushing these Compose changes to `master` is safe.
 
@@ -274,13 +274,14 @@ Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-rem
 ### Phase 5: Clean up and publish
 - [x] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `containers/dockge/`, `containers/trek/` and their references outside the docs rewritten below (2026-11-28). Ansible is dropped from `devenv.nix`; `.env.example` comments point at `homelab-secrets`. The local Vault ciphertext was deleted too (user request, 2026-11-28); a copy with its password stays in Bitwarden.
 - [x] Keep the Debian cloud-init snippet and image resources (2026-11-28): they are still the nixos-anywhere install bootstrap for VM 200 (`proxmox/tofu/containers_vm.tf`), needed again in Stage 8 Phase 3.
-- [x] Remove the `/mnt/data/containers` mount (Phase 3 restore source) from `nixos/modules/nas-mounts.nix`; deploy (2026-11-28, user-run; `findmnt` empty, no failed units). The dataset and its NFS share stay on TrueNAS.
+- [x] Remove the `/mnt/data/containers` mount (Phase 3 restore source) from `nixos/modules/nas-mounts.nix`; deploy (2026-11-28, user-run; `findmnt` empty, no failed units).
 - [x] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes (2026-11-28). The README and link anchors were updated with them. Not rewritten: `truenas/README.md`, `truenas/tofu/README.md` and `docs/hardware.md` still describe the Debian host in places.
-- [x] Rewrite Git history before publishing (2026-11-28, local only): `git filter-repo --replace-text` and `--replace-message` replaced every `network.json` value in all 34 commits with its placeholder (`<lan-cidr>`, `<gateway>`, `<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<haos-mac>`, `<containers-mac>`), plus one old Proxmox VM MAC (`<vm-mac>`). A scan of the rewritten history finds no `network.json` value, LAN address or MAC; the final tree is unchanged. `gitleaks git`: 34 commits, no leaks. Not yet force-pushed.
-- [ ] Force-push the rewritten `master`, re-clone everything that tracks it (Komodo Stacks, other checkouts), then make the repository public. Secret scan re-run on the rewritten history (above).
+- [x] Rewrite Git history before publishing (2026-11-28, local only): `git filter-repo --replace-text` and `--replace-message` replaced every `network.json` value in all 34 commits with its placeholder (`<lan-cidr>`, `<gateway>`, `<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<haos-mac>`, `<containers-mac>`), plus one old Proxmox VM MAC (`<vm-mac>`). A scan of the rewritten history finds no `network.json` value, LAN address or MAC; the final tree is unchanged. `gitleaks git`: 34 commits, no leaks.
+- [x] Retire `data/containers` (user decision 2026-11-28): deleted through OpenTofu with its snapshots, permissions, NFS share 9 and snapshot task 2 (two applies: `force_destroy` first, then 4 destroyed; plan clean afterwards). It held the old Debian config mirror and the old Komodo dumps; the live app data is in restic.
+- [x] Force-push the rewritten `master` and make the repository public (2026-11-28). Re-point everything that tracked the old history (2026-11-28): the four Stack clones in `/srv/komodo/stacks/` were clean on old commits and were reset to the rewritten `master` (`git fetch` + `reset --hard`); the app Compose files were identical, so no redeploy and no container restarts. Core's Resource Sync cache (`/repo-cache` in `komodo-core`) was already on the new `master`. The laptop checkout is the only other clone. Pre-rewrite commits can still be fetched from GitHub by SHA; accepted (user decision 2026-11-28: private LAN addresses and VM MACs only).
 
 ## Open questions
 
 - How Komodo picks up merges: polling, a scheduled Procedure, or a webhook via Pangolin?
 - Should the data disk survive a `tofu destroy` of VM 200 (for example, a disk owned separately and attached by path), or are restic restores enough?
-- Should the `data/containers` dataset stay after migration, or be retired in favor of `data/backups/containers`?
+- Resolved 2026-11-28: `data/containers` is retired (see Phase 5).

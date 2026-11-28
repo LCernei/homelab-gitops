@@ -8,7 +8,6 @@ What is backed up, where, and how to restore it. Everything lands on TrueNAS; th
 | Komodo database | Komodo's scheduled dump into `/srv/appdata/komodo/backups`, then restic | Same as above | Komodo's backup schedule and rotation; then restic retention | Yes, into the live MongoDB (2026-11-28) |
 | Home Assistant OS | HAOS automatic backups | `data/backups/homeassistant` | Weekly, 3 copies, plus occasional manual backups | Yes, restored onto the recreated VM 201 (2026-11-27, user-reported) |
 | Books | ZFS snapshots | `data/media/books` | Sunday 03:15, kept 30 days | Snapshot operation confirmed (2026-11-13), no file restore recorded |
-| Old Debian config mirror | ZFS snapshots | `data/containers` | Daily 03:00, kept 14 days | Not needed after the migration; the dataset's future is an open question |
 | Containers VM OS, Proxmox host, VM hardware | Not backed up: rebuilt from this repository | Git | | Host reinstall and VM 200 install done 2026-11-27/28 |
 | Secrets | `homelab-secrets` (private Git, sops + age); admin age key and HAOS emergency kit in Bitwarden | GitHub, Bitwarden | On change | Decryption used for every deploy |
 
@@ -46,7 +45,7 @@ For a real restore of one app, stop its Stack in Komodo first, then restore with
 
 Komodo writes one dated folder per dump into `/srv/appdata/komodo/backups` (one `.gz` per collection), and restic picks it up. Restore a dump into the live database with Core stopped: [commands](nixos-containers-plan.md#komodo-database-restore). Core and Periphery keys in `/srv/appdata/komodo/keys` are app state too; if they are lost, both generate a new matching pair on first start.
 
-The 14 dumps from the old Debian VM (latest `2026-11-27_01-41-52`) stay on the NAS in `/mnt/data/containers/komodo/backups/`. Their Stack definitions point at the old Debian paths.
+The dumps from the old Debian VM were deleted with `data/containers` on 2026-11-28; current dumps are only in `/srv/appdata/komodo/backups` and restic.
 
 ## Home Assistant OS
 
@@ -63,11 +62,11 @@ References: [Home Assistant backups](https://www.home-assistant.io/common-tasks/
 
 ## Snapshots
 
-Defined in `truenas/tofu/snapshots.tf` (`Europe/Chisinau`): `data/containers` daily at 03:00 for 14 days (task ID 2), and `data/media/books` on Sunday at 03:15 for 30 days (task ID 1). Both include ordinary folders, not child datasets, and are taken even when nothing changed. TrueNAS expires them during scheduled processing, so a weekly snapshot can outlive 30 days until the next cleanup. Deleting or rewriting large files after a snapshot costs extra space.
+Defined in `truenas/tofu/snapshots.tf` (`Europe/Chisinau`): `data/media/books` on Sunday at 03:15 for 30 days (task ID 1). It includes ordinary folders, not child datasets, and is taken even when nothing changed. The `data/containers` task (ID 2) was deleted with that dataset on 2026-11-28. TrueNAS expires them during scheduled processing, so a weekly snapshot can outlive 30 days until the next cleanup. Deleting or rewriting large files after a snapshot costs extra space.
 
 ## Open items
 
-Tracked in `TASKS.md`: measure backup sizes and pool capacity over time; decide whether the media datasets need snapshots or another copy; decide on a second copy outside the NAS and the house; decide whether to keep `data/containers`.
+Tracked in `TASKS.md`: measure backup sizes and pool capacity over time; decide whether the media datasets need snapshots or another copy; decide on a second copy outside the NAS and the house.
 
 ## Alerts
 

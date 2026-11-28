@@ -8,7 +8,7 @@ The user-provided TrueNAS 25.10.8 configuration export was inspected read-only o
 
 | Files in `truenas/tofu/` | Coverage |
 |---|---|
-| `media.tf`, `containers.tf`, `homeassistant.tf` | Previously declared datasets, non-recursive root permissions, and all five NFS exports. Media shares now explicitly preserve the exported Mapall user/group `homelab`. Share IDs 5, 6, 7, 9, and 10 match the export. |
+| `media.tf`, `homeassistant.tf`, `containers_backup.tf` | Datasets, non-recursive root permissions, and NFS exports. Media shares explicitly preserve the exported Mapall user/group `homelab`. Share IDs 5, 6, 7 and 10 match the export; share 11 (`data/backups/containers`) was created after it (2026-11-27). `containers.tf` (`data/containers`, share 9) was deleted on 2026-11-28. |
 | `datasets.tf` | Imports the existing `data` root dataset and `data/users`, `data/users/lc`; preserves root LZ4 compression, access-time and ACL-type/mode settings. Non-recursive user dataset root permissions preserve `0:0`/`755` on `/mnt/data/users` and `3001:3001`/`774` on `/mnt/data/users/lc`. Internal `.system` datasets remain server-managed. |
 | `accounts.tf` | Existing `truenas_admin`, `lc`, and `homelab` accounts and primary groups. Preserves UIDs/GIDs, homes, shells, password-enabled/disabled flags, SMB flags, sudo settings, and supplementary administrator membership. Built-in accounts and privileges remain server-managed. |
 | `services.tf` | NFS and SSH settings plus all eight exported service boot flags. Only NFS and SSH are enabled at boot. Current running state is not in the database and is left unmanaged. |
@@ -34,7 +34,7 @@ Passwords, password hashes, API keys, private keys, certificates, and the secret
 
 ## Dataset inventory and remaining limits
 
-The supplied ZFS output confirms all ten non-internal filesystems: `data`, `data/backups`, `data/backups/homeassistant`, `data/containers`, `data/media` and its three children, `data/users`, and `data/users/lc`. All are unencrypted, have no quotas or reservations, and use POSIX ACL type. Root LZ4 compression, `atime=off`, and `aclmode=discard` are inherited by children. The media parent locally sets `recordsize=1M` and hidden snapshot directories; its children inherit these. Explicit `copies=1` settings on media datasets and `data/users` are preserved. No child overrides are added for inherited properties.
+The supplied ZFS output confirms all ten non-internal filesystems: `data`, `data/backups`, `data/backups/homeassistant`, `data/containers`, `data/media` and its three children, `data/users`, and `data/users/lc`. All are unencrypted, have no quotas or reservations, and use POSIX ACL type. (Since then `data/backups/containers` was added, 2026-11-27, and `data/containers` deleted, 2026-11-28.) Root LZ4 compression, `atime=off`, and `aclmode=discard` are inherited by children. The media parent locally sets `recordsize=1M` and hidden snapshot directories; its children inherit these. Explicit `copies=1` settings on media datasets and `data/users` are preserved. No child overrides are added for inherited properties.
 
 The provider does not expose the observed `xattr=on` or `aclinherit=discard` dataset properties; these remain documented rather than managed. Create-only encryption settings, default properties, and volatile statistics are not pinned merely to mirror every line of `zfs get all`.
 

@@ -37,8 +37,8 @@ The current non-internal datasets all use POSIX ACLs. Capture their root permiss
 sudo getfacl -pn \
   /mnt/data \
   /mnt/data/backups \
+  /mnt/data/backups/containers \
   /mnt/data/backups/homeassistant \
-  /mnt/data/containers \
   /mnt/data/media \
   /mnt/data/media/books \
   /mnt/data/media/documents \

@@ -67,8 +67,8 @@ in
         )
       )
       // {
-        # Fine-grained GitHub token, read-only Contents on homelab-gitops (private until
-        # it is published). Not in komodo.env: MongoDB reads that file too.
+        # Fine-grained GitHub token, read-only Contents on homelab-gitops. Not required
+        # since the repository is public (2026-11-28); kept. Not in komodo.env: MongoDB reads that file too.
         "komodo/GITHUB_TOKEN" = { };
       };
 

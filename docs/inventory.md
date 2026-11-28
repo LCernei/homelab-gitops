@@ -52,12 +52,11 @@ Mount guard: `docker.service` has `RequiresMountsFor` on `/srv` and the three me
 | `data/media/movies` | VM 200 `/mnt/data/media/movies` (Jellyfin, qBittorrent) | `1000:1000` `775`, Mapall `homelab`, no allow-list | None |
 | `data/media/books` | VM 200 `/mnt/data/media/books` (CWA, qBittorrent) | Same as movies | Snapshots Sunday 03:15, kept 30 days |
 | `data/media/documents` | VM 200 `/mnt/data/media/documents` | Same as movies | None |
-| `data/containers` | Not mounted (old Debian config mirror and Phase 3 restore source; still holds the old Komodo dumps) | `1000:1000` `770`, NFS share ID 9, no allow-list | Snapshots daily 03:00, kept 14 days |
 | `data/backups/containers` | VM 200 `/mnt/backups/containers` (restic) | `1000:1000` `770`, NFS share ID 11, restricted to `<containers-address>`, all clients mapped to `homelab` | restic retention (see [backups](backups.md)) |
 | `data/backups/homeassistant` | HAOS network storage `homeassistant` | `0:0` `770`, NFS share ID 10, root mapped, no allow-list (user choice) | HAOS keeps 3 weekly backups |
 | `data/users`, `data/users/lc` | Not exported to the VMs | `0:0` `755`; `3001:3001` `774` | None |
 
-All ten non-internal datasets are unencrypted LZ4 with no quotas. Snapshots on the NAS are not a second copy; nothing is copied off the NAS yet (open decision in `TASKS.md`). Whether `data/containers` stays after the migration is an open question in the [NixOS plan](nixos-containers-plan.md#open-questions).
+All ten non-internal datasets are unencrypted LZ4 with no quotas. Snapshots on the NAS are not a second copy; nothing is copied off the NAS yet (open decision in `TASKS.md`). The old `data/containers` dataset (Debian config mirror) and its NFS share 9 were deleted on 2026-11-28.
 
 ## What is authoritative
 

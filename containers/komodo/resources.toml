@@ -8,8 +8,8 @@
 #
 # Each Stack clones the repo itself, into /srv/komodo/stacks/<name>. A shared linked
 # Repo raced: parallel deploys re-cloned the same directory and failed at random.
-# The token for LCernei comes from Core's config (nixos/modules/secrets.nix); it is
-# needed while the repo is private.
+# The token for LCernei comes from Core's config (nixos/modules/secrets.nix). The repo
+# is public, so it is no longer required.
 # App secrets come from /run/compose-env/<app>.env (sops-nix), referenced by absolute
 # path in each Compose file, so the Stacks set no `environment`.
 

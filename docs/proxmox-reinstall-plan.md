@@ -87,7 +87,7 @@ proxmox/
 - [x] Add `proxmox.yaml` to `homelab-secrets` with `root_password_hash` (user, 2026-11-27; encrypted to the admin key). `TF_VAR_proxmox_api_token` is added after the install (Phase 2).
 - [x] `tofu fmt -check`, `tofu validate` (2026-11-27, provider 0.121.0, no warnings).
 - [x] Delete the old host's `proxmox/tofu/terraform.tfstate*` (2026-11-27, user decision: not archived; the old host is wiped). `truenas/tofu` state is untouched.
-- [ ] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script.
+- [x] Optional dry run: install the ISO into a nested VM on the current PVE to test the answer file and first-boot script. Skipped: the real install (Phase 2) tested both.
 
 ### Phase 2: Reinstall (authorized downtime: HAOS and all apps offline)
 - [x] Shut down guests; boot the prepared ISO; let the unattended install finish (2026-11-27, PVE 9.3-1, second attempt).
@@ -101,7 +101,7 @@ proxmox/
   - 2026-11-28: apply created VM 200 (3 added), but its start hung: the host's `i915` had crashed in its probe at boot and still held the iGPU, so the `vfio-pci` rebind blocked in `driver_attach` (D state). Fix: `first-boot.sh` now blacklists `i915`/`xe` and binds `8086:46d4` to `vfio-pci`; run it by hand on this host, then reboot. Done 2026-11-28: VM 200 started and booted Debian after the reboot; untainted, plan clean.
 
 ### Phase 4: Verification
-- [ ] Test the recovery path once: HAOS restore (Phase 3), a restic restore of one app (NixOS plan Phase 4).
+- [x] Test the recovery path once: HAOS restore (Phase 3, 2026-11-27), a restic restore of one app (NixOS plan Phase 4, 2026-11-28).
 - [x] Update `docs/recovery.md` to the new flow: ISO → `tofu apply` → guest restores. Remove obsolete status notes (2026-11-28).
 
 ## Open questions

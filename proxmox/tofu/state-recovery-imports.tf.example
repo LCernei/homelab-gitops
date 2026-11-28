@@ -1,0 +1,48 @@
+# State-loss recovery only (docs/opentofu-state-recovery.md). Not loaded by OpenTofu:
+# copy to state-recovery-imports.tf, plan, review, apply, then delete the copy.
+# These objects have no retained import blocks because on a reinstalled host they
+# do not exist yet, and an import of a missing object fails the plan.
+import {
+  to = proxmox_apt_repository.enterprise
+  id = "pve,/etc/apt/sources.list.d/pve-enterprise.sources,0"
+}
+import {
+  to = proxmox_apt_repository.ceph_enterprise
+  id = "pve,/etc/apt/sources.list.d/ceph.sources,0"
+}
+import {
+  to = proxmox_apt_standard_repository.no_subscription
+  id = "pve,no-subscription"
+}
+import {
+  to = proxmox_virtual_environment_dns.node
+  id = "pve"
+}
+import {
+  to = proxmox_virtual_environment_time.node
+  id = "pve"
+}
+import {
+  to = proxmox_hardware_mapping_pci.igpu
+  id = "iGPU"
+}
+import {
+  to = proxmox_hardware_mapping_usb.haos_radio
+  id = "haos-radio"
+}
+import {
+  to = proxmox_download_file.debian13_cloud_image
+  id = "pve/local:import/debian-13-generic-amd64.qcow2"
+}
+import {
+  to = proxmox_virtual_environment_file.containers_cloud_init
+  id = "pve/local:snippets/debian13.yaml"
+}
+import {
+  to = proxmox_virtual_environment_vm.haos
+  id = "pve/201"
+}
+import {
+  to = proxmox_virtual_environment_vm.containers
+  id = "pve/200"
+}
