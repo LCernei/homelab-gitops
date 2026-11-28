@@ -17,7 +17,7 @@ variable "truenas_insecure" {
 }
 
 variable "truenas_alert_attributes" {
-  description = "Private Telegram alert JSON keyed by telegram, including type, bot_token, and chat_ids. Supply securely outside Git."
+  description = "Private Telegram alert JSON keyed by telegram, including type, bot_token, and chat_ids. Supply via TF_VAR_truenas_alert_attributes from homelab-secrets/truenas.yaml (sops exec-env)."
   type        = map(string)
   sensitive   = true
 

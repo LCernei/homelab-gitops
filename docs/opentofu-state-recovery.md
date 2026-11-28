@@ -6,7 +6,7 @@ The import blocks at the top of the [Proxmox resource files](../proxmox/tofu/) a
 
 ## Recovery checklist
 
-1. Clone the intended Git revision and recover provider credentials securely. Also recover the private `truenas_alert_attributes` input; see [TrueNAS coverage and private inputs](truenas-tofu-coverage.md#private-inputs). Follow the [Proxmox setup](../proxmox/tofu/README.md) and [TrueNAS setup](../truenas/tofu/README.md). Keep secrets out of command arguments and Git.
+1. Clone the intended Git revision and recover provider credentials securely. The TrueNAS API key and the private `truenas_alert_attributes` input are in `homelab-secrets/truenas.yaml`; see [TrueNAS coverage and private inputs](truenas-tofu-coverage.md#private-inputs). Follow the [Proxmox setup](../proxmox/tofu/README.md) and [TrueNAS setup](../truenas/tofu/README.md). Keep secrets out of command arguments and Git.
 2. Verify the checked-in import IDs against the live systems, especially TrueNAS numeric NFS share IDs. Correct changed IDs before planning.
 3. From the repository root, initialize with the committed provider versions and save recovery plans:
 
