@@ -28,6 +28,8 @@ Pangolin's resources for the containers VM's Newt site (`wooden-hoary-marmot`: c
 
 Status: merged 2026-11-28; Komodo deploys it with Newt. cwa and jellyfin were first exported with `docker exec pangolin pangctl export-blueprints` on the Pangolin host; BentoPDF (`pdf.<domain>`) is new. All three allow SSO role `Member`. The file then dropped fields equal to Pangolin's defaults and gave every target an HTTP health check (every 30 s, unhealthy after three failures; Jellyfin on `/health`). Newt runs the checks from the `ingress` network and accepts any 2xx after redirects. Not yet verified: that applying it leaves the resources unchanged, and whether removing an entry deletes the resource (undocumented). Home Assistant (`left-cheesmans-gerbil`) and Music Assistant (`lumpy-aztec-mouse`) are on other sites, probably Newt add-ons on HAOS (unconfirmed), and remain dashboard-managed. Roles, users, and identity providers can't be created by blueprints.
 
+A change to only a health check reaches Newt on its next reconnect, not when the blueprint is applied: Pangolin pushes health checks to Newt only with targets that changed (`server/lib/blueprints/applyBlueprint.ts`), and Newt sends the blueprint after it has already received its config. Restart Newt once more after such a change.
+
 ## Improvement ideas
 
 These are review items, not changes made to the live stack:

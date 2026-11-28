@@ -83,6 +83,11 @@ repo = "LCernei/homelab-gitops"
 git_account = "LCernei"
 branch = "master"
 run_directory = "containers/newt"
+# Track the blueprint so a change to it alone restarts Newt, which applies it on start;
+# DeployStackIfChanged otherwise compares only the Compose file.
+config_files = [
+  { path = "blueprint/blueprint.yaml", requires = "Restart" },
+]
 
 [[stack]]
 name = "bentopdf"
