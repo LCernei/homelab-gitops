@@ -8,9 +8,9 @@ The Compose project is named `pangolin` and has three services:
 
 | Service | Image observed in Compose | Purpose and persistent paths |
 |---|---|---|
-| `pangolin` | `docker.io/fosrl/pangolin:1.26.0` | Application; `./config` mounted at `/app/config`; Compose health check queries the local API. |
+| `pangolin` | `docker.io/fosrl/pangolin:1.27.1` | Application; `./config` mounted at `/app/config`; Compose health check queries the local API. |
 | `gerbil` | `docker.io/fosrl/gerbil:1.6.0` | Tunnel and public entrypoint; uses `./config` for its generated key. Adds `NET_ADMIN` and `SYS_MODULE`. |
-| `traefik` | `docker.io/traefik:v3.7.19` | HTTP routing and ACME; shares Gerbil's network namespace and reads `./config/traefik` plus `./config/letsencrypt`. |
+| `traefik` | `docker.io/traefik:v3.7.20` | HTTP routing and ACME; shares Gerbil's network namespace and reads `./config/traefik` plus `./config/letsencrypt`. |
 
 The project defines bridge network `pangolin_frontend`. Gerbil publishes TCP 80/443 and UDP 443, plus UDP 51820 and 21820, on all host interfaces. Pangolin has a 2 GiB memory limit and 512 MiB reservation. The Compose restart policy is `unless-stopped`. At inspection, all three containers were running; this does not establish external reachability, health-check success, or tunnel operation.
 
@@ -30,15 +30,24 @@ Status: merged 2026-11-28; Komodo deploys it with Newt. cwa and jellyfin were fi
 
 A change to only a health check reaches Newt on its next reconnect, not when the blueprint is applied: Pangolin pushes health checks to Newt only with targets that changed (`server/lib/blueprints/applyBlueprint.ts`), and Newt sends the blueprint after it has already received its config. Restart Newt once more after such a change.
 
+## Updates
+
+2026-11-28: Pangolin 1.26.0 → 1.27.1 and Traefik v3.7.19 → v3.7.20 (Pangolin's installer stays on Traefik v3.7.x); Gerbil 1.6.0 and Badger v1.8.0 were already current. Procedure: pull the new images, copy `docker-compose.yml` to `docker-compose.yml.pre-<version>`, edit the tags, `docker compose down`, back up with `umask 077; tar czf /root/pangolin-backup-<date>-pre-<version>.tgz -C /opt pangolin`, `docker compose up -d`. Pangolin migrates the database on start and can't be downgraded without the backup. After the update the database migrations completed, all three Newt sites reconnected, and the resources answered from outside with an SSO redirect (`/kobo/` reached CWA without SSO).
+
 ## Improvement ideas
 
 These are review items, not changes made to the live stack:
 
+- **SSH (high priority):** `PasswordAuthentication yes` and `PermitRootLogin yes`; the journal showed about 10,600 failed SSH logins in 24 hours (2026-11-28). Set `PasswordAuthentication no` and `PermitRootLogin prohibit-password` after confirming key login and the provider's console access.
+- **No host firewall:** the nftables input hook has no filtering chain, and fail2ban is not running. Everything listening is reachable, including systemd-resolved's LLMNR on TCP/UDP 5355. Disable LLMNR (`LLMNR=no` in `resolved.conf`) and restrict the provider firewall to TCP 22, 80, 443 and UDP 443, 51820, 21820. A host firewall such as ufw does not cover Docker-published ports.
+- **Pending OS updates:** a reboot is required, and Docker's own packages (docker-ce, compose plugin) are upgradable; unattended-upgrades is active but does not cover the Docker repository.
+- **File permissions:** `config.yml` (holds the server secret), `key` and `db/db.sqlite` are mode 644; `acme.json` is 600. Make `config/` 700 and those files 600.
+- **Not in Git:** the Compose file and non-secret config could be tracked here, with `config.yml`'s secret supplied separately.
 - Review `api.insecure: true` in Traefik. The Compose file does not publish port 8080 directly, but the setting enables Traefik's unauthenticated dashboard/API listener inside the shared Gerbil network namespace. Disable it or use a protected dashboard route if operationally needed.
 - Review `serversTransport.insecureSkipVerify: true`. It disables certificate verification for TLS upstreams; remove it unless a documented backend requires that exception.
 - Confirm whether Pangolin's `allow_raw_resources: true` is needed, and restrict it if not. Review signup and email-verification policy against the intended invitation model; those flags are present in the live config, but their effective values were not recorded here.
 - Review the `SYS_MODULE` capability for Gerbil and drop any capability not required by the deployed version and tunnel mode. Keep the port mappings and network behavior unchanged until that is verified.
-- Confirm `/opt/pangolin/config` has restrictive ownership and permissions, and add a protected, tested backup/restore procedure for the SQLite database, key, ACME state, and configuration. Current container-config mirror procedures do not cover this host.
+- Add a protected, tested backup/restore procedure for the SQLite database, key, ACME state, and configuration. Current container-config mirror procedures do not cover this host.
 - Add monitoring for container health, certificate renewal, disk use, and tunnel reachability. The observed status command showed containers as running, not their health or end-to-end availability.
 - Record the external firewall/provider rules and a recovery method for this host. The Compose port bindings listen on all interfaces; the upstream firewall policy was not inspected.
 
