@@ -47,11 +47,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1795824092,
-        "narHash": "sha256-uiJYfn4Jf0a2Wk0aV7xCfcHLhxRhZht4bnmEZNU8VWY=",
+        "lastModified": 1795827882,
+        "narHash": "sha256-b9BERiCtYkfL98HYtfka0H0crj3VWNojyVGAl80Q49Q=",
         "ref": "refs/heads/master",
-        "rev": "205c8b89dd877fd8058bc7a2194e155aee760bc4",
-        "revCount": 7,
+        "rev": "11f736cad47862ccf62df09ee977bdec76e95f5a",
+        "revCount": 8,
         "type": "git",
         "url": "ssh://git@github.com/LCernei/homelab-secrets.git"
       },

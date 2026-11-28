@@ -26,6 +26,8 @@
   };
   systemd.network.enable = true;
 
+  homelab.backups.enable = true;
+
   # Ghostty's terminfo, so pagers and TUIs work over SSH from the Ghostty terminal.
   environment.systemPackages = [ pkgs.ghostty.terminfo ];
 
