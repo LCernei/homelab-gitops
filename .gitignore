@@ -18,6 +18,8 @@
 !/containers/*/.env.example
 # Komodo Resource Sync declarations
 !/containers/komodo/resources.toml
+# Pangolin blueprint for the Newt site (placeholders only, no secrets)
+!/containers/newt/blueprint/
 
 # Rendered Proxmox answer file and installer ISOs (contain the root password hash)
 proxmox/install/build/

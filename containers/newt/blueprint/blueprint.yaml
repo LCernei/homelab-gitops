@@ -1,0 +1,87 @@
+# Pangolin resources for this Newt site, applied by Newt on start and on every change.
+# Keys are Pangolin resource identifiers: a new key creates a resource; renaming one does
+# not rename it. Edits made in the dashboard are overwritten. See docs/pangolin.md.
+proxy-resources:
+  oily-barbados-threadsnake:
+    name: cwa
+    mode: http
+    enabled: true
+    full-domain: cwa.{{env.PANGOLIN_DOMAIN}}
+    ssl: true
+    request-headers: []
+    auth:
+      sso-enabled: true
+    rules:
+      # No SSO for Kobo sync.
+      - action: allow
+        match: path
+        value: /kobo/*
+        priority: 1
+        enabled: true
+    targets:
+      - site: wooden-hoary-marmot
+        method: http
+        hostname: calibre-web-automated
+        port: 8083
+        enabled: true
+        internal-port: 57892
+        priority: 100
+        healthcheck:
+          hostname: calibre-web-automated
+          port: 8083
+          enabled: true
+          path: /
+          scheme: http
+          mode: tcp
+          interval: 5
+          unhealthy-interval: 30
+          timeout: 5
+          follow-redirects: true
+          method: GET
+          healthy-threshold: 1
+          unhealthy-threshold: 1
+  icky-camas-pocket-gopher:
+    name: jellyfin
+    mode: http
+    enabled: true
+    full-domain: jellyfin.{{env.PANGOLIN_DOMAIN}}
+    ssl: true
+    auth:
+      sso-enabled: true
+    targets:
+      - site: wooden-hoary-marmot
+        method: http
+        hostname: jellyfin
+        port: 8096
+        enabled: true
+        internal-port: 44164
+        priority: 100
+  bentopdf:
+    name: BentoPDF
+    mode: http
+    enabled: true
+    full-domain: pdf.{{env.PANGOLIN_DOMAIN}}
+    ssl: true
+    auth:
+      sso-enabled: true
+    targets:
+      - site: wooden-hoary-marmot
+        method: http
+        # Container port on the ingress network.
+        hostname: bentopdf
+        port: 8080
+        enabled: true
+        healthcheck:
+          hostname: bentopdf
+          port: 8080
+          enabled: true
+          path: /
+          scheme: http
+          mode: tcp
+          interval: 5
+          unhealthy-interval: 30
+          timeout: 5
+          follow-redirects: true
+          method: GET
+          healthy-threshold: 1
+          unhealthy-threshold: 1

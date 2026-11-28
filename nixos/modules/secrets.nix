@@ -9,6 +9,7 @@
 {
   config,
   lib,
+  network,
   secrets,
   ...
 }:
@@ -31,6 +32,12 @@ let
   # Extra lines per app that reuse a secret under another variable name.
   aliases = {
     komodo.MONGO_INITDB_ROOT_PASSWORD = "KOMODO_DATABASE_PASSWORD";
+  };
+
+  # Extra non-secret lines per app, from homelab-secrets network.json.
+  plain = {
+    # The blueprint's {{env.PANGOLIN_DOMAIN}} (containers/newt/blueprint/).
+    newt.PANGOLIN_DOMAIN = network.domain;
   };
 
   ph = app: key: config.sops.placeholder."${app}/${key}";
@@ -80,6 +87,7 @@ in
           content = lib.concatLines (
             map (key: "${key}=${ph app key}") keys
             ++ lib.mapAttrsToList (var: key: "${var}=${ph app key}") (aliases.${app} or { })
+            ++ lib.mapAttrsToList (var: value: "${var}=${value}") (plain.${app} or { })
           );
         }
       ) envFiles

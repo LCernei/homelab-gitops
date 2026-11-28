@@ -22,6 +22,12 @@ The live configuration and application state are in `/opt/pangolin/config`, alon
 
 The Newt client on the containers VM reads `PANGOLIN_ENDPOINT`, `NEWT_ID` and `NEWT_SECRET` from the private `homelab-secrets` repository (sops-nix, `newt:` in `containers.yaml`); the admin age key that decrypts it is backed up in Bitwarden. NixOS renders them to `/run/compose-env/newt.env` (`nixos/modules/secrets.nix`).
 
+## Declarative resources (blueprint)
+
+Pangolin's resources for the containers VM's Newt site (`wooden-hoary-marmot`: cwa, jellyfin, BentoPDF) are defined in [`containers/newt/blueprint/blueprint.yaml`](../containers/newt/blueprint/blueprint.yaml). Newt reads it through `BLUEPRINT_FILE`, sends it at startup and whenever the file changes, and Pangolin creates or updates each resource by its key (the resource's niceId). Dashboard edits to these resources are overwritten on the next apply. Domains are written as `{{env.PANGOLIN_DOMAIN}}`, rendered from `homelab-secrets/network.json` into `newt.env`.
+
+Status: written locally (2026-11-28), not deployed. The file was exported with `docker exec pangolin pangctl export-blueprints` on the Pangolin host and matches the live resources apart from the domain placeholders. BentoPDF (`pdf.<domain>`, SSO) is new and would be created on the first apply. Not yet verified: that applying it leaves the resources unchanged, and whether removing an entry deletes the resource (undocumented). Home Assistant (`left-cheesmans-gerbil`) and Music Assistant (`lumpy-aztec-mouse`) are on other sites, probably Newt add-ons on HAOS (unconfirmed), and remain dashboard-managed. Roles, users, and identity providers can't be created by blueprints.
+
 ## Improvement ideas
 
 These are review items, not changes made to the live stack:

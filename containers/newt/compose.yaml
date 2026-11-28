@@ -6,10 +6,17 @@ services:
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
-    # PANGOLIN_ENDPOINT, NEWT_ID, NEWT_SECRET, rendered by sops-nix.
+    # PANGOLIN_ENDPOINT, NEWT_ID, NEWT_SECRET, PANGOLIN_DOMAIN, rendered by sops-nix.
     env_file:
       - path: /run/compose-env/newt.env
         required: true
+    environment:
+      # Pangolin resources for this site; also needs PANGOLIN_DOMAIN from newt.env.
+      BLUEPRINT_FILE: /blueprint/blueprint.yaml
+    volumes:
+      # The directory, not the file: Git replaces the file on checkout, and a single-file
+      # bind would keep showing the old copy.
+      - ./blueprint:/blueprint:ro
     networks:
       - default
       - ingress
