@@ -282,6 +282,6 @@ Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-rem
 
 ## Open questions
 
-- How Komodo picks up merges: polling, a scheduled Procedure, or a webhook via Pangolin?
+- Resolved 2026-11-28: Komodo picks up merges with the scheduled Procedure `auto-sync` (every 15 minutes, [Komodo layout](komodo-layout.md#auto-sync)); no webhook.
 - Should the data disk survive a `tofu destroy` of VM 200 (for example, a disk owned separately and attached by path), or are restic restores enough?
 - Resolved 2026-11-28: `data/containers` is retired (see Phase 5).

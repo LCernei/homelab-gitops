@@ -1,4 +1,5 @@
-# Komodo Resource Sync: the app Stacks, one per containers/<app> folder.
+# Komodo Resource Sync: the app Stacks, one per containers/<app> folder, and the
+# auto-sync Procedure.
 # The sync itself is defined only in the UI (Syncs → "homelab-gitops"): repo
 # LCernei/homelab-gitops, account LCernei, branch master, resource path
 # containers/komodo/resources.toml. It is not declared here: a sync cannot update its
@@ -12,6 +13,34 @@
 # is public, so it is no longer required.
 # App secrets come from /run/compose-env/<app>.env (sops-nix), referenced by absolute
 # path in each Compose file, so the Stacks set no `environment`.
+
+# Auto-sync: every 15 minutes, apply this file, then redeploy only the Stack services
+# whose Compose files changed (DeployStackIfChanged compares file contents, so a
+# docs-only merge deploys nothing). Komodo does not poll Git itself and GitHub has no
+# webhook. The Procedure is busy while it runs, so a change to its own definition
+# fails to apply from a scheduled run (logged; the rest of the sync still applies):
+# after editing it, run the sync once by hand.
+[[procedure]]
+name = "auto-sync"
+description = "Pull master, apply resources.toml, deploy changed Stacks"
+[procedure.config]
+schedule_format = "English"
+schedule = "Every 15 minutes"
+schedule_enabled = true
+schedule_alert = false
+failure_alert = true
+
+[[procedure.config.stage]]
+name = "Sync"
+executions = [
+  { execution.type = "RunSync", execution.params.sync = "homelab-gitops" },
+]
+
+[[procedure.config.stage]]
+name = "Deploy changed Stacks"
+executions = [
+  { execution.type = "BatchDeployStackIfChanged", execution.params.pattern = "*", execution.params.tags = [] },
+]
 
 [[stack]]
 name = "cwa"
