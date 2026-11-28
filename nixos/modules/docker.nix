@@ -27,8 +27,10 @@ in
   };
 
   systemd.services.docker = {
-    # Mount guard (replaces docker.service.d/10-nas-media.conf): Docker does not start,
-    # and stops, if the data disk or a required NFS mount is unavailable.
+    # Mount guard (replaces docker.service.d/10-nas-media.conf): dockerd does not start,
+    # and stops, if the data disk or a required NFS mount is unavailable. With
+    # live-restore, running containers survive a stop; their binds stay on the NFS mount.
+    # Tested 2026-11-28 (docs/nixos-containers-plan.md, "Testing the mount guard").
     unitConfig.RequiresMountsFor = requiredMounts;
     # Root-squashed NFS: the daemon needs the homelab group for bind sources on the NAS.
     serviceConfig.SupplementaryGroups = [ "homelab" ];

@@ -188,7 +188,32 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
 - [x] Verify each app in its UI (user-reported 2026-11-28: all apps look fine). VA-API works inside the Jellyfin container (iHD driver, `renderD128`).
 - [x] Newt/Pangolin routes work from outside the LAN (user-reported 2026-11-28).
 - [x] Confirm a real Jellyfin hardware transcode (2026-11-28): the ffmpeg log shows VA-API decode and scaling on `renderD128` (iHD) and `h264_qsv` encode, at about 8× real time; playback with a live quality change looked fine (user-reported).
-- [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
+- [x] Test the mount guard: with one NFS export unavailable, Docker must not start (2026-11-28, user-run). `docker.service` lists `/srv` and the movies, books and documents mounts in `RequiresMountsFor`. With Docker, its socket and `komodo` stopped and the documents mount pointed at a nonexistent export (runtime drop-in), `systemctl start docker` failed with a dependency error, socket activation (`docker ps`) did not start the daemon, and `/mnt/data/media/documents` stayed an empty, unmounted directory. After removing the drop-in, everything started again, and `live-restore` reattached the running containers without restarting them. [Procedure](#testing-the-mount-guard).
+
+#### Testing the mount guard
+
+As root on the VM. The app containers keep running throughout (`live-restore`; `komodo.service` has no `ExecStop`); only the Docker API is down. The drop-in lives in `/run`, so a reboot also removes it.
+
+```sh
+systemctl stop komodo docker.socket docker
+systemctl stop mnt-data-media-documents.automount mnt-data-media-documents.mount
+mkdir -p /run/systemd/system/mnt-data-media-documents.mount.d
+printf '[Mount]\nWhat=<nas-address>:/mnt/data/media/nonexistent\n' \
+  > /run/systemd/system/mnt-data-media-documents.mount.d/test-broken.conf
+systemctl daemon-reload
+systemctl start docker; echo "exit=$?"      # expect a dependency failure, exit 1
+systemctl start docker.socket; timeout 20 docker ps; systemctl is-active docker   # stays inactive
+ls -A /mnt/data/media/documents             # empty, not mounted
+# Restore. Repeated socket-activation attempts trip the mount unit's start limit,
+# so reset it before starting again.
+rm -r /run/systemd/system/mnt-data-media-documents.mount.d
+systemctl daemon-reload
+systemctl reset-failed mnt-data-media-documents.mount docker.socket docker
+systemctl start mnt-data-media-documents.automount docker.socket docker komodo
+docker ps --format '{{.Names}}\t{{.Status}}'   # uptimes unchanged
+```
+
+Scope: the guard keeps `dockerd` from starting without its mounts, which covers a boot with the NAS down. If a mount drops while the daemon runs, systemd stops `dockerd`, but with `live-restore` the containers keep running; their bind mounts point at the hung NFS mount, not at the local directory, so they cannot write to the root disk.
 
 #### Restoring app configs
 

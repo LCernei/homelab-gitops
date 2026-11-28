@@ -162,7 +162,7 @@ Planned (2026-11-27). Full design, decisions, and phase checklists: [NixOS conta
 - [ ] Phase 0: prepare for a public repository.
 - [ ] Phase 1: write the NixOS configuration (repo only). Done except the optional local VM test (2026-11-27).
 - [ ] Phase 2: OpenTofu changes for the data disk and backup dataset (plan reviewed).
-- [ ] Phase 3: migrate VM 200 (authorized downtime).
+- [x] Phase 3: migrate VM 200 (authorized downtime; done 2026-11-28, mount guard tested).
 - [ ] Phase 4: restic backups and Komodo dump checks, with restore tests (no PBS, user decision 2026-11-27).
 - [ ] Phase 5: clean up Ansible/Dockge/TREK, rewrite docs, publish.
 

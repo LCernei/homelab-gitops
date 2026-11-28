@@ -1,6 +1,6 @@
 # Containers VM (Proxmox VM 200): Docker host for the Komodo-managed app stacks.
 # Deploy: nixos-rebuild switch --flake .#containers --target-host root@<containers-address>
-_:
+{ pkgs, ... }:
 
 {
   imports = [
@@ -25,6 +25,9 @@ _:
     firewall.enable = true;
   };
   systemd.network.enable = true;
+
+  # Ghostty's terminfo, so pagers and TUIs work over SSH from the Ghostty terminal.
+  environment.systemPackages = [ pkgs.ghostty.terminfo ];
 
   time.timeZone = "Europe/Chisinau";
   i18n.defaultLocale = "en_US.UTF-8";
