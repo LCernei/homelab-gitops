@@ -32,7 +32,7 @@ Periphery binds `/srv/komodo` and `/run/compose-env` at the same paths inside th
 
 ## Secrets
 
-sops-nix decrypts `homelab-secrets/containers.yaml` with the host age key and renders one env file per app; the `composeEnv` activation step copies them as plain root-only files into `/run/compose-env/` (`nixos/modules/secrets.nix`). Compose reads them through `env_file` with absolute paths, so the Stacks set no Environment in Komodo. `komodo-core.config.toml` holds the GitHub account `LCernei` and its read-only token, used to clone this repository while it is private.
+sops-nix decrypts `homelab-secrets/containers.yaml` with the host age key and renders one env file per app; the `composeEnv` activation step copies them as plain root-only files into `/run/compose-env/` (`nixos/modules/secrets.nix`). Compose reads them through `env_file` with absolute paths, so the Stacks set no Environment in Komodo. `komodo-core.config.toml` holds the GitHub account `LCernei` and its read-only token, used to clone this repository (not required since it became public on 2026-11-28).
 
 To add or change a secret: edit `containers.yaml` in `homelab-secrets` with `sops`, add the key to the app's list in `secrets.nix` if it is new, push `homelab-secrets`, run `nix flake update secrets` here, and deploy NixOS. Then redeploy the app's Stack so Compose re-reads the file.
 

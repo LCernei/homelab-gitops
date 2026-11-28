@@ -4,7 +4,7 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 
 | File | Manages |
 |---|---|
-| `host.tf` | APT repos (no-subscription on, enterprise PVE/Ceph off), DNS, time zone, `vmbr0` on `nic0` |
+| `host.tf` | APT repos (no-subscription on, enterprise PVE/Ceph off), DNS, time zone, `vmbr0` on `enp3s0` |
 | `access.tf` | `tofu@pve` user and its Administrator ACL on `/` (the token itself is unmanaged) |
 | `storage.tf` | `local` (adds `snippets`, `import`) and `local-zfs` |
 | `hardware_mappings.tf` | PCI mapping `iGPU` (VM 200) and USB mapping `haos-radio` (VM 201) |
@@ -12,7 +12,7 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 | `containers_vm.tf` | NixOS containers VM 200 (Debian cloud image as the nixos-anywhere bootstrap) |
 | `network.tf` | Reads `homelab-secrets/network.json` (addresses, MACs) |
 
-Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve` and its ACL). Everything else is created.
+Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve` and its ACL). Everything else is created. Imports for the rest, used only after losing state, are in `state-recovery-imports.tf.example` (not loaded).
 
 ## Inputs
 
@@ -52,4 +52,5 @@ Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr
 
 - Review every plan before applying it. `prevent_destroy` guards the bridge, storage, the `tofu@pve` user and ACL, and VM 201. It blocks replacements and deletions, not in-place updates.
 - Plans contain addresses and MACs. Share only redacted summaries. Never commit `*.tfplan` or state.
-- State loss: re-import the surviving objects. VM 201: `pve/201`; VM 200: `pve/200`; mappings by name. Add temporary import blocks, then run an import-only plan (see [state recovery](../../docs/opentofu-state-recovery.md)). The procedure for the new host has not been written or tested yet.
+- State loss: copy `state-recovery-imports.tf.example` to `state-recovery-imports.tf`, plan, review, apply, then delete the copy ([state recovery](../../docs/opentofu-state-recovery.md)). Tested in isolation on 2026-11-28 ([exercise](../../docs/opentofu-state-recovery.md#proxmox-exercise-2026-11-28)): 16 imports plus four provider-only updates.
+- The Debian image and Cloud-Init snippet are bootstrap-only: they ignore later changes to their URL and content. To change the snippet for a new install, plan with `-replace=proxmox_virtual_environment_file.containers_cloud_init`.

@@ -12,7 +12,13 @@ resource "proxmox_download_file" "debian13_cloud_image" {
   node_name    = var.proxmox_node_name
   file_name    = "debian-13-generic-amd64.qcow2"
   url          = "https://ftp5.gwdg.de/pub/linux/debian/debian-cloud-image/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
-  overwrite    = true
+  # Bootstrap only: never re-download because `latest` moved on upstream.
+  overwrite = false
+
+  lifecycle {
+    # An import cannot read the URL back; keep a state rebuild import-only.
+    ignore_changes = [url]
+  }
 }
 
 resource "proxmox_virtual_environment_file" "containers_cloud_init" {
@@ -24,6 +30,12 @@ resource "proxmox_virtual_environment_file" "containers_cloud_init" {
     data = file("${path.module}/cloud-init/debian13.yaml")
 
     file_name = "debian13.yaml"
+  }
+
+  lifecycle {
+    # Bootstrap only (VM 200 ignores `initialization`), and an import cannot read
+    # the content back. To change the snippet, plan with -replace on this resource.
+    ignore_changes = [source_raw]
   }
 }
 
