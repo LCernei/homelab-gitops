@@ -24,8 +24,10 @@
 name = "auto-sync"
 description = "Pull master, apply resources.toml, deploy changed Stacks"
 [procedure.config]
-schedule_format = "English"
-schedule = "Every 15 minutes"
+# Cron with seconds. The English "Every 15 minutes" yields `0 0/15 * * * ?`, which
+# Komodo v2.3.4 then rejects as an invalid step.
+schedule_format = "Cron"
+schedule = "0 */15 * * * ?"
 schedule_enabled = true
 schedule_alert = false
 failure_alert = true

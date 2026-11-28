@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Call Komodo Core's API from the laptop with the key in homelab-secrets/komodo.yaml.
+#
+#   scripts/komodo-api read ListProcedures
+#   scripts/komodo-api execute RunSync '{"sync":"homelab-gitops"}'
+#
+# Needs sops (devenv shell), curl and jq. The key and secret go to curl as headers on
+# stdin, so they never appear in argv or output. Core listens on the containers VM,
+# port 9120 (plain HTTP on the LAN).
+set -euo pipefail
+
+usage() {
+    echo "usage: $0 read|write|execute <RequestType> [params-json]" >&2
+    exit 2
+}
+
+[[ $# -ge 2 && $# -le 3 ]] || usage
+kind=$1
+type=$2
+params=${3:-'{}'}
+case $kind in read | write | execute) ;; *) usage ;; esac
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+secrets=${HOMELAB_SECRETS:-$repo/../homelab-secrets}
+address=${KOMODO_ADDRESS:-http://$(jq -r .containers_address "$secrets/network.json"):9120}
+
+body=$(jq -cn --arg type "$type" --argjson params "$params" '{type: $type, params: $params}')
+key=$(sops decrypt --extract '["KOMODO_API_KEY"]' "$secrets/komodo.yaml")
+secret=$(sops decrypt --extract '["KOMODO_API_SECRET"]' "$secrets/komodo.yaml")
+
+printf 'x-api-key: %s\nx-api-secret: %s\n' "$key" "$secret" |
+    curl --silent --show-error --fail-with-body \
+        --header @- --header 'content-type: application/json' \
+        --data "$body" "$address/$kind"
+echo
