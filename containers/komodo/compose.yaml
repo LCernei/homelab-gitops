@@ -43,6 +43,9 @@ services:
       KOMODO_DISABLE_USER_REGISTRATION: "true"
       KOMODO_MONITORING_INTERVAL: 1-min
       KOMODO_KEEP_STATS_FOR_DAYS: "7"
+      # GitHub account for cloning this (private) repo; rendered by sops-nix
+      # (nixos/modules/secrets.nix). Everything else comes from the environment.
+      KOMODO_CONFIG_PATHS: /run/compose-env/komodo-core.config.toml
       TZ: Europe/Chisinau
     group_add:
       - "1000"
@@ -55,6 +58,14 @@ services:
       - type: bind
         source: /srv/appdata/komodo/backups
         target: /backups
+        bind:
+          create_host_path: false
+      # Plain files written by the composeEnv activation step (nixos/modules/secrets.nix).
+      # Bind the directory, not the file, so a rebuild's replaced file is visible.
+      - type: bind
+        source: /run/compose-env
+        target: /run/compose-env
+        read_only: true
         bind:
           create_host_path: false
 
@@ -90,16 +101,11 @@ services:
         target: /srv/komodo
         bind:
           create_host_path: false
-      # App env files: symlinks into /run/secrets.d/<generation> (see nixos/modules/secrets.nix).
+      # App env files: plain files written by the composeEnv activation step
+      # (nixos/modules/secrets.nix).
       - type: bind
         source: /run/compose-env
         target: /run/compose-env
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /run/secrets.d
-        target: /run/secrets.d
         read_only: true
         bind:
           create_host_path: false

@@ -2,9 +2,10 @@
 # from the SSH host key (copied in at install from homelab-secrets/bootstrap.yaml).
 # Each app gets a dotenv file for Compose `env_file`, rendered from the keys below.
 #
-# The env files live at /run/compose-env/<app>.env: symlinks into /run/secrets.d/<gen>.
-# Komodo Periphery binds both directories at the same paths, so a rebuild (new
-# generation) never leaves a stale bind (as a bind of /run/secrets itself would).
+# sops-nix renders the files to /run/secrets/rendered/, which is a symlink chain
+# (/run/secrets -> /run/secrets.d/<generation>) that containers cannot follow. The
+# composeEnv activation step copies them as plain files into /run/compose-env/, the one
+# directory that Komodo Core and Periphery bind (at the same path) and Compose reads.
 {
   config,
   lib,
@@ -33,30 +34,69 @@ let
   };
 
   ph = app: key: config.sops.placeholder."${app}/${key}";
+  templateNames = lib.attrNames config.sops.templates;
 in
 {
+  # Runs right after sops-nix renders the templates, on boot and on every switch.
+  # Each file is replaced by rename, so a bind of the directory never sees a partial
+  # file; files of removed templates are deleted.
+  system.activationScripts.composeEnv = lib.stringAfter [ "setupSecrets" ] ''
+    install -d -m 0755 -o root -g root /run/compose-env
+    for f in ${lib.escapeShellArgs templateNames}; do
+      install -m 0400 -o root -g root "/run/secrets/rendered/$f" "/run/compose-env/.$f.tmp"
+      mv -f "/run/compose-env/.$f.tmp" "/run/compose-env/$f"
+    done
+    for f in /run/compose-env/*; do
+      case " ${lib.concatStringsSep " " templateNames} " in
+        *" $(basename "$f") "*) ;;
+        *) rm -f "$f" ;;
+      esac
+    done
+  '';
+
   sops = {
     defaultSopsFile = "${secrets}/containers.yaml";
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     # Only the age identity from the SSH key; no GPG.
     gnupg.sshKeyPaths = [ ];
 
-    secrets = lib.listToAttrs (
-      lib.concatLists (
-        lib.mapAttrsToList (app: keys: map (key: lib.nameValuePair "${app}/${key}" { }) keys) envFiles
+    secrets =
+      lib.listToAttrs (
+        lib.concatLists (
+          lib.mapAttrsToList (app: keys: map (key: lib.nameValuePair "${app}/${key}" { }) keys) envFiles
+        )
       )
-    );
+      // {
+        # Fine-grained GitHub token, read-only Contents on homelab-gitops (private until
+        # it is published). Not in komodo.env: MongoDB reads that file too.
+        "komodo/GITHUB_TOKEN" = { };
+      };
 
-    templates = lib.mapAttrs' (
-      app: keys:
-      lib.nameValuePair "${app}.env" {
-        path = "/run/compose-env/${app}.env";
-        mode = "0400";
-        content = lib.concatLines (
-          map (key: "${key}=${ph app key}") keys
-          ++ lib.mapAttrsToList (var: key: "${var}=${ph app key}") (aliases.${app} or { })
-        );
-      }
-    ) envFiles;
+    templates =
+      lib.mapAttrs' (
+        app: keys:
+        lib.nameValuePair "${app}.env" {
+          mode = "0400";
+          content = lib.concatLines (
+            map (key: "${key}=${ph app key}") keys
+            ++ lib.mapAttrsToList (var: key: "${var}=${ph app key}") (aliases.${app} or { })
+          );
+        }
+      ) envFiles
+      // {
+        # Komodo Core accepts git provider accounts only from a config file, not from
+        # the environment; it loads this one through KOMODO_CONFIG_PATHS
+        # (containers/komodo/compose.yaml). The name must match Core's default
+        # `*config.*` keyword filter. A new token needs `docker restart komodo-core`:
+        # the Compose file does not change, so komodo.service won't.
+        "komodo-core.config.toml" = {
+          mode = "0400";
+          content = ''
+            [[git_provider]]
+            domain = "github.com"
+            accounts = [{ username = "LCernei", token = "${ph "komodo" "GITHUB_TOKEN"}" }]
+          '';
+        };
+      };
   };
 }
