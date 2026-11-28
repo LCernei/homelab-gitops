@@ -11,7 +11,7 @@ This repository documents and gradually automates a small home lab. Read this fi
 
 ## Repository rules
 
-- Treat this repository as the intended source for tracked configuration. App Compose definitions under `containers/` are deployed through Komodo from the VM's shared checkout (user-confirmed). Komodo's own definition is `containers/komodo/` and is started by NixOS (`nixos/modules/komodo.nix`), not as a Komodo Stack; `containers/dockge/` is a reference only.
+- Treat this repository as the intended source for tracked configuration. App Compose definitions under `containers/` are deployed through Komodo from the VM's shared checkout (user-confirmed). Komodo's own definition is `containers/komodo/` and is started by NixOS (`nixos/modules/komodo.nix`), not as a Komodo Stack.
 - Preserve the existing service names, bind-mount paths, ports, network names, and device mappings unless the task explicitly changes them.
 - Keep credentials, tokens, private keys, Home Assistant emergency keys, TrueNAS exports, application state, and OpenTofu state out of Git. Only commit examples with placeholder values.
 - Do not infer that a planned item is already configured. Use `TASKS.md` and the inventory's status labels to distinguish observed, configured, planned, and unverified state.

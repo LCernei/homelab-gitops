@@ -2,8 +2,6 @@
 **/.env
 **/.env.*
 !**/.env.example
-# Ansible Vault ciphertext contains recoverable credentials; keep it out of Git.
-ansible/vault/*.yml
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -35,7 +33,6 @@ truenas/inventory-exports/
 # Local devenv/direnv state
 .devenv*
 .direnv/
-.ansible/
 
 # Nix build outputs
 result

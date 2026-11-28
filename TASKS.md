@@ -164,7 +164,8 @@ Planned (2026-11-27). Full design, decisions, and phase checklists: [NixOS conta
 - [ ] Phase 2: OpenTofu changes for the data disk and backup dataset (plan reviewed).
 - [x] Phase 3: migrate VM 200 (authorized downtime; done 2026-11-28, mount guard tested).
 - [x] Phase 4: restic backups and Komodo dump checks, with restore tests (no PBS, user decision 2026-11-27). Done 2026-11-28: restic enabled, app-config and live Komodo DB restores tested.
-- [ ] Komodo Periphery loses the Docker socket after a Docker restart (stale file bind with `live-restore`; see the plan's mount guard section). Decide on a fix, e.g. restart Periphery whenever `docker.service` restarts.
+- [x] Decide the fix for Komodo Periphery losing the Docker socket after a `docker.socket` restart (stale file bind with `live-restore`): a `komodo-periphery-reconnect` unit restarts Periphery when its socket inode is stale (user decision 2026-11-28; see the plan's mount guard section).
+- [ ] Deploy `komodo-periphery-reconnect` and test it: `systemctl restart docker.socket`, then confirm Periphery reconnects and app uptimes are unchanged.
 - [ ] Phase 5: clean up Ansible/Dockge/TREK, rewrite docs, publish.
 
 ## Stage 8: Reinstall Proxmox VE declaratively
@@ -173,6 +174,6 @@ Planned (2026-11-27). Full design and phase checklists: [Proxmox reinstall plan]
 
 - [x] Phase 0: pre-wipe backups and records; NixOS Phases 0–1 done (2026-11-27).
 - [x] Phase 1: answer file, first-boot script, OpenTofu host/guest definitions (repo only, 2026-11-27; ZFS root with systemd-boot).
-- [ ] Phase 2: reinstall PVE (authorized downtime).
-- [ ] Phase 3: restore HAOS and VM 200.
-- [ ] Phase 4: restore tests; rewrite recovery docs.
+- [x] Phase 2: reinstall PVE (authorized downtime; done 2026-11-27, PVE 9.3).
+- [x] Phase 3: restore HAOS and VM 200 (HAOS 2026-11-27, VM 200 2026-11-28).
+- [ ] Phase 4: restore tests; rewrite recovery docs (recovery docs rewritten 2026-11-28).

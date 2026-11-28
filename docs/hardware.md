@@ -55,5 +55,5 @@ TrueNAS documents reinstalling to a replacement boot device, restoring a saved c
 ## Related configuration
 
 - PVE host, VM, and storage recovery details: [recovery guide](recovery.md).
-- TrueNAS pool, datasets, and NFS exports: [NAS inventory](inventory.md#nas-layout).
+- TrueNAS pool, datasets, and NFS exports: [NAS inventory](inventory.md#truenas-datasets-and-exports).
 - Planned backups and retention: [backup plan](backups.md).

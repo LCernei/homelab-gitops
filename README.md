@@ -1,6 +1,6 @@
 # homelab-gitops
 
-Infrastructure, service definitions, and recovery notes for the homelab. OpenTofu manages selected Proxmox and TrueNAS resources; Ansible configures the Debian container host, prepares a standalone Komodo bootstrap, delivers Compose secrets, and runs manual app-config backups. Komodo deploys app Stacks from one shared checkout; the user confirms the migrated apps work.
+Infrastructure, service definitions, and recovery notes for the homelab. OpenTofu manages selected Proxmox and TrueNAS resources. The containers VM runs NixOS from this flake (`nixos/`), with secrets from the private `homelab-secrets` repository (sops-nix) and daily restic backups of app data to TrueNAS. NixOS starts Komodo, which deploys the app Stacks in `containers/`.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ flowchart TB
         subgraph haos["HAOS VM 201"]
             ha["Home Assistant"]
         end
-        subgraph debian["Debian VM 200 (Ansible)"]
+        subgraph debian["NixOS VM 200"]
             services["Compose services"]
             configs["Compose app configs"]
         end
@@ -29,13 +29,13 @@ flowchart TB
 
     subgraph nas["<b>TrueNAS</b> (OpenTofu)"]
         media["Media datasets"]
-        mirrors["App config mirrors"]
+        mirrors["App data backups (restic)"]
         backups["HAOS backups"]
     end
 
     ha -->|Backups| backups
     services -->|NFS| media
-    configs -->|Manual rsync| mirrors
+    configs -->|restic| mirrors
 
     classDef default fill:transparent,stroke:#8b949e,stroke-width:1px
     style pve fill:transparent,stroke:#8b949e,stroke-width:1px
@@ -44,23 +44,23 @@ flowchart TB
     style nas fill:transparent,stroke:#8b949e,stroke-width:1px
 ```
 
-The diagram shows the defined layout. Manual app-config backup and restore have worked (user-reported). HAOS backup setup and a successful backup to TrueNAS are user-confirmed. HAOS automatic backups run weekly with three retained copies, plus occasional manual backups. HAOS recovery is accepted without restore testing (user decision); containers daily/14-day and books weekly/30-day snapshot tasks are created (local state); snapshot operation is user-confirmed (2026-11-13); see [the inventory](docs/inventory.md) for detailed status.
+Tested restores: HAOS from its TrueNAS backup onto the recreated VM (2026-11-27), and app data and the Komodo database from restic (2026-11-28). See [backups](docs/backups.md) and [recovery](docs/recovery.md); the [inventory](docs/inventory.md) has the current layout.
 
 Automation and coding agents should start with [AGENTS.md](AGENTS.md) and [the homelab inventory](docs/inventory.md).
 
 ## Layout
 
-- `containers/` — Compose definitions for application Stacks, plus `komodo/` (started by NixOS, not a Stack) and the `dockge/` reference.
-- `ansible/` — Debian host configuration, NAS startup guard, Vault-backed Compose environment files, and manual rsync config mirrors.
+- `containers/` — Compose definitions for application Stacks, plus `komodo/` (started by NixOS, not a Stack).
+- `nixos/` — NixOS configuration of the containers VM: Docker with the NAS mount guard, sops-nix secrets, Komodo bootstrap, restic backups.
 - `docs/` — recovery notes, backup design, and outstanding tasks.
 - `AGENTS.md` — repository-specific instructions and safe validation guidance for coding agents.
 - `docs/inventory.md` — current hosts, services, storage dependencies, and source-of-truth status.
 - `docs/hardware.md` — observed Proxmox and TrueNAS server models, memory, storage, and PCI devices.
-- `docs/komodo-layout.md` — standalone bootstrap, shared repository checkout, Stack settings, and user-operated migration.
+- `docs/komodo-layout.md` — how NixOS starts Komodo, its paths and secrets, the Resource Sync, and adding or changing apps.
 - `docs/roadmap.md` — planned DNS, reverse-proxy, identity, TrueCommand, GitOps, and recovery direction.
-- `proxmox/tofu/` — Proxmox VM, bootstrap-file, and storage definitions, with retained import blocks.
+- `proxmox/install/`, `proxmox/tofu/` — unattended Proxmox install, host configuration, hardware mappings, and the HAOS and containers VMs.
 - `truenas/tofu/` — TrueNAS dataset, permission, and NFS share definitions, with retained import blocks.
 
-Compose definitions support manual deployment and recovery. Komodo-managed app deployment from the shared checkout is working (user-confirmed); automatic deployment on Git changes is not confirmed. Secrets, runtime service data, and OpenTofu state stay outside Git. Lost OpenTofu state is recovered by [re-importing surviving live resources](docs/opentofu-state-recovery.md).
+Komodo deploys the app Stacks from `master`; automatic redeploy after a merge is not configured yet. Secrets, runtime service data, and OpenTofu state stay outside Git. Lost OpenTofu state is recovered by [re-importing surviving live resources](docs/opentofu-state-recovery.md).
 
 See [TASKS.md](TASKS.md) for the current work list, [the roadmap](docs/roadmap.md), [the recovery guide](docs/recovery.md), and [the backup plan](docs/backups.md).

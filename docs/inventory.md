@@ -1,67 +1,71 @@
 # Homelab inventory
 
-This is a compact orientation guide for people and automation working in this repository. It describes the last inspected layout; confirm live state before relying on it for a change.
+A compact orientation guide for people and automation working in this repository. It describes the layout last inspected (2026-11-28); confirm live state before relying on it for a change.
 
-LAN addresses and VM MACs are written as placeholders (`<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<gateway>`, `<lan-cidr>`). Their values live in `network.json` in the private `homelab-secrets` repository, which OpenTofu reads (`proxmox/tofu/network.tf`, `truenas/tofu/network.tf`).
+LAN addresses and VM MACs are written as placeholders (`<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<gateway>`, `<lan-cidr>`). Their values live in `network.json` in the private `homelab-secrets` repository, which OpenTofu (`proxmox/tofu/network.tf`, `truenas/tofu/network.tf`) and the NixOS flake (`secrets` input) read.
 
 ## Hosts
 
-| System | Address/name | Role | State and recovery notes |
+| System | Address/name | Role | Defined by | State |
+|---|---|---|---|---|
+| Proxmox VE | `<pve-address>`, node `pve` | Hypervisor for VMs 200 and 201 | Unattended install (`proxmox/install/`) + OpenTofu (`proxmox/tofu/`) | Reinstalled 2026-11-27: PVE 9.3, ZFS root, systemd-boot, `vmbr0` on `enp3s0`. Host layer, PCI mapping `iGPU` and USB mapping `haos-radio` applied from OpenTofu; a fresh plan was clean. |
+| Containers VM | VM 200 `containers`, `<containers-address>` | Docker host for the apps and Komodo | OpenTofu (VM hardware) + NixOS flake `.#containers` (`nixos/`) | NixOS 26.05, installed with nixos-anywhere 2026-11-28. 4 vCPU, 6 GiB, OVMF/q35, 40 GiB OS disk (`scsi0`, disko) and 50 GiB data disk (`scsi1`, ext4 label `appdata`, mounted at `/srv`). iGPU passed through; Jellyfin hardware transcoding verified. |
+| Home Assistant OS | VM 201 `haos`, `<haos-address>` | Home automation | OpenTofu (`proxmox/tofu/haos_vm.tf`) | 2 vCPU, 2 GiB, 32 GiB disk, OVMF/q35, USB mapping `haos-radio` (`1a86:55d4`). Recreated 2026-11-27 and restored from its TrueNAS backup (user-reported). |
+| TrueNAS SCALE | `truenas.local`, `<nas-address>` | NFS media, backup targets | OpenTofu (`truenas/tofu/`), import-first | 25.10.8 (export of 2026-11-13). Pool `data`, a two-disk ZFS mirror. See [TrueNAS notes](../truenas/README.md) and [coverage](truenas-tofu-coverage.md). |
+| Pangolin | Separate public host (address omitted) | Remote access entrypoint; Newt on VM 200 connects to it | Not tracked here | See [Pangolin notes](pangolin.md). Routes from outside the LAN work (user-reported 2026-11-28). |
+
+Physical hardware is in the [hardware inventory](hardware.md). Technitium DNS, a local reverse proxy, TrueCommand and an identity provider are planned, not deployed; see the [roadmap](roadmap.md).
+
+## Services on the containers VM
+
+All app Compose files live in `containers/<app>/compose.yaml` and deploy as Komodo Stacks (declared in [`containers/komodo/resources.toml`](../containers/komodo/resources.toml)). Komodo itself is started by NixOS. See the [Komodo layout](komodo-layout.md).
+
+| Service | Image pin | Ports | Persistent data | NAS mounts | Secrets |
+|---|---|---|---|---|---|
+| Jellyfin | `jellyfin/jellyfin:12.4.20261026-211555` | 8096/tcp, 7359/udp | `/srv/appdata/jellyfin/config`; cache `/srv/appdata/jellyfin/cache` (regenerable) | `/mnt/data/media/movies` (read-only) | None |
+| Calibre-Web Automated | `crocodilestick/calibre-web-automated:v4.0.8` | 8083 | `/srv/appdata/cwa/config`; `/srv/appdata/cwa/ingest` (transient) | `/mnt/data/media/books` | `cwa.env` (optional Hardcover token) |
+| qBittorrent | `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls490` | 8080, 6881/tcp+udp | `/srv/appdata/qbittorrent/config` | `/mnt/data/media` | None |
+| Newt | `fosrl/newt:1.20.1` | None | None | None | `newt.env` |
+| Komodo Core, Periphery, MongoDB | `komodo-core`/`komodo-periphery:2.3.4`, `mongo:9.0.8` | 9120 (Core UI) | `/srv/appdata/komodo/{mongo,keys,backups}`; `/srv/komodo` (clones, regenerable) | None | `komodo.env`, `komodo-core.config.toml` |
+
+Jellyfin, CWA and Newt share the external Docker bridge network `ingress`, created by the `docker-network-ingress` unit. Secrets come from `homelab-secrets/containers.yaml` (sops-nix) and are written as plain root-only files to `/run/compose-env/` on every boot and deploy (`nixos/modules/secrets.nix`). Image tags are pinned; Renovate opens update PRs (`renovate.json`).
+
+## Storage
+
+### Containers VM
+
+```text
+/srv/                       data disk (scsi1, label appdata); not managed by disko
+├── appdata/<app>/          app state, owned 1000:1000 (homelab), backed up by restic
+└── komodo/                 Periphery root: repo clones and stack run dirs (regenerable)
+/run/compose-env/           app env files rendered from sops (root, 0400)
+/mnt/data/media/{movies,books,documents}   NFSv4.2 automounts, required by Docker
+/mnt/backups/containers     NFSv4.2 automount, restic repository
+/mnt/data/containers        old config mirror, not required; removal pending (see TASKS.md)
+```
+
+Mount guard: `docker.service` has `RequiresMountsFor` on `/srv` and the three media mounts, so Docker stays down when one is missing and containers never write into a bare local directory. Tested 2026-11-28 ([procedure](nixos-containers-plan.md#testing-the-mount-guard)). The restic unit likewise requires `/srv` and its repository mount.
+
+### TrueNAS datasets and exports
+
+| Dataset | Export / consumer | Access | Protection |
 |---|---|---|---|
-| Proxmox VE | `<pve-address>`, node `gmktecpve` | Hypervisor for HAOS and guests | PVE 9.2.3. Debian template 9000 remains destroyed. HAOS VM 201 remains. VM 200 was recreated on 2026-11-11 (user-reported OpenTofu apply). Local state is private; the chosen state-loss recovery method is re-import from surviving live resources. |
-| Debian VM | VM 200; live name is the legacy value; target PVE name and guest hostname at next recreation: `containers` | Container services host | The current guest was created from Debian Trixie's `genericcloud` image. OpenTofu/Cloud-Init now define the next build with Debian's `generic` image and PVE/guest name `containers`. The user plans to recreate the VM; these repository edits have not renamed the live guest. Guest `free -h` reported 5.5 GiB available from 5.8 GiB and no swap. Ansible completed successfully (user-reported). Docker Engine was active, Compose v5.7.0, all required NFSv4.2 mounts verified, and app-data permissions `1000:1000`/`770`. Intel iGPU PCI device `8086:46d4` is visible in the guest. The standard Debian kernel `6.12.116+deb13-amd64` was running; PCI path `00:10.0` maps to `/dev/dri/card1` and `/dev/dri/renderD128` (user-reported). Confirm hardware access after restoring Jellyfin. |
-| Home Assistant OS VM | VM 201 on PVE; `<haos-address>` (user-reported) | Home automation | Restore through HAOS backup procedures after recreating VM hardware. The HAOS VM definition and USB passthrough are PVE-level concerns. |
-| TrueNAS SCALE | `truenas.local` | NFS media storage and manual config backup target | Latest provided export: SCALE 25.10.8 (2026-11-13); earlier live inspection: 25.10.4. Pool `data`. Existing media datasets and NFS exports are inventoried under `truenas/`; manual container config mirrors completed successfully (user-reported 2026-11-12); a manual app-config restore also worked (user-reported). HAOS backup setup and a successful backup to TrueNAS are user-confirmed (2026-11-13). HAOS recovery is accepted without a restore test (user decision 2026-11-13). Snapshots and Komodo restore testing remain pending. |
+| `data/media/movies` | VM 200 `/mnt/data/media/movies` (Jellyfin, qBittorrent) | `1000:1000` `775`, Mapall `homelab`, no allow-list | None |
+| `data/media/books` | VM 200 `/mnt/data/media/books` (CWA, qBittorrent) | Same as movies | Snapshots Sunday 03:15, kept 30 days |
+| `data/media/documents` | VM 200 `/mnt/data/media/documents` | Same as movies | None |
+| `data/containers` | VM 200 `/mnt/data/containers` (old Debian config mirror, Phase 3 restore source; still holds the old Komodo dumps) | `1000:1000` `770`, NFS share ID 9, no allow-list | Snapshots daily 03:00, kept 14 days |
+| `data/backups/containers` | VM 200 `/mnt/backups/containers` (restic) | `1000:1000` `770`, NFS share ID 11, restricted to `<containers-address>`, all clients mapped to `homelab` | restic retention (see [backups](backups.md)) |
+| `data/backups/homeassistant` | HAOS network storage `homeassistant` | `0:0` `770`, NFS share ID 10, root mapped, no allow-list (user choice) | HAOS keeps 3 weekly backups |
+| `data/users`, `data/users/lc` | Not exported to the VMs | `0:0` `755`; `3001:3001` `774` | None |
 
-Technitium DNS, a local reverse proxy, TrueCommand, and an identity provider are planned; none is recorded as deployed. See the [roadmap](roadmap.md) for how they fit together and for the DNS bootstrap dependency to avoid.
+All ten non-internal datasets are unencrypted LZ4 with no quotas. Snapshots on the NAS are not a second copy; nothing is copied off the NAS yet (open decision in `TASKS.md`). Whether `data/containers` stays after the migration is an open question in the [NixOS plan](nixos-containers-plan.md#open-questions).
 
-Observed physical host hardware is recorded in the [hardware inventory](hardware.md). The TrueNAS DIMM part is now recorded; only the PCB-specific board revision remains unknown because firmware reports generic DMI strings.
+## What is authoritative
 
-## Services and storage
-
-| Service | Compose file | Persistent data / host path | NAS dependency |
-|---|---|---|---|
-| Jellyfin | `containers/jellyfin/compose.yaml` | Config and Trickplay: `./config` (Trickplay under `./config/data/trickplay`); cache: `./cache` beside the Compose file | Reads movies from `/mnt/data/media/movies` |
-| Calibre-Web Automated (CWA) | `containers/cwa/compose.yaml` | Config: `./config` beside the Compose file; ingest: `./ingest` (intentionally excluded from backups) | Uses `/mnt/data/media/books` as the library |
-| qBittorrent | `containers/qbittorrent/compose.yaml` | Config: `./config` beside the Compose file | Reads and writes under `/mnt/data/media` |
-| Newt | `containers/newt/compose.yaml` | Ansible Vault delivery is implemented; Ansible writes an ignored `.env` on the VM. Vault and its password are backed up in Bitwarden (user-reported); Newt secret delivery has not been separately confirmed. | Shares the `ingress` bridge with CWA and Jellyfin; Ansible ensures the network exists |
-| TREK | `containers/trek/compose.yaml` | Local `./state/data` (database and generated encryption material) and `./state/uploads`; environment values come from Ansible Vault. NAS mirror support is defined but has not been run. | Compose definition added; deployment and restore remain unverified. Joins `ingress` and does not publish a host port; see [Komodo Stack settings](komodo-layout.md#app-stack-settings) |
-| Pangolin / Gerbil / Traefik | Live project `/opt/pangolin`; host address and public hostnames omitted; not tracked in this repository | `/opt/pangolin/config` contains application config, SQLite state, generated keys, GeoLite2 databases, Traefik config, and ACME state; protected backup status unverified | Public entrypoint ports and routing are recorded in [Pangolin notes](pangolin.md); containers were running on 2026-11-14, but health and external reachability were not verified |
-| Dockge | `bootstrap/dockge/compose.yaml` | App data: `./data` beside the Compose file; stacks directory: `/home/debian/homelab-gitops/containers` | Reference definition retained for now; no live change made |
-| Komodo | `bootstrap/komodo/compose.yaml` | MongoDB data/config and Core/Periphery keys use local directories beside the Compose file; Runtime: `/home/debian/bootstrap/komodo`, with MongoDB, keys, and `./backups` beside its bootstrap Compose copy; Periphery root is `/home/debian/bootstrap/komodo` | Standalone bootstrap and shared Repo migration are complete; all app Stacks work (user-confirmed 2026-11-14). MongoDB was reinitialized with user approval; database restore remains untested. Core UI listens on port 9120. Periphery has Docker socket access. Bootstrap credentials are delivered through Ansible Vault; the shared Repo is configured in Komodo. |
-
-The tracked Compose definitions target local config directories beside the CWA, Jellyfin, qBittorrent, and Komodo Compose files; the user reported a successful local-to-NAS config mirror on 2026-11-12. The user confirms all migrated apps work (2026-11-14); post-migration mirrors remain unverified, and the NAS config folders now reflect the local source and must not be treated as independent pre-migration copies. Jellyfin cache is in `./cache`; Trickplay is inside `./config/data/trickplay`. Both are regenerable and excluded from backups by default. These runtime directories are ignored by Git. `/mnt/data/containers` remains in use for the config mirrors. Komodo database backups now target local `./backups` beside its Compose file; existing dumps are now included in the NAS mirror scope, but dump availability and the new backup run remain unverified. Dockge app data now targets local `./data` in its reference definition; its target stacks directory is the new shared checkout at `/home/debian/homelab-gitops/containers`; live migration is pending. CWA ingest is local in the tracked Compose definition. The container-data export is mounted over NFSv4.2 with UID/GID 1000 and mode 770. The user moved the service data directories there earlier; a read-only comparison showed them only in the destination at that time. The old dataset and share were removed through the user-reported TrueNAS OpenTofu apply; a read-only check confirmed the old dataset no longer exists. The tracked files are not deployed automatically. Dockge's Compose reference is retained for now; no live change was made.
-
-## NAS layout
-
-Observed NFS exports:
-
-| Dataset path | Container host mountpoint | Consumers | Current protection status |
-|---|---|---|---|
-| `data/media/movies` | `/mnt/data/media/movies` | Jellyfin, qBittorrent | Dataset root `1000:1000`, mode `775`, basic POSIX ACL observed 2026-11-12; no snapshots observed |
-| `data/media/books` | `/mnt/data/media/books` | CWA, qBittorrent | Dataset root `1000:1000`, mode `775`, basic POSIX ACL observed 2026-11-12; no snapshots observed |
-| `data/media/documents` | `/mnt/data/media/documents` | Available to container host | Dataset root `1000:1000`, mode `775`, basic POSIX ACL observed 2026-11-12; no snapshots observed |
-| `data/containers` | `/mnt/data/containers` | Container app data | Mounted over NFSv4.2; UID/GID 1000 and mode 770 verified. Read/write export has no host allowlist. Manual config mirror succeeded (user-reported 2026-11-12); a manual app-config restore also worked (user-reported; app unspecified). Current status of every app was not separately verified. |
-
-The parent `data/media` dataset root also has UID/GID 1000 and mode 775 with only the basic POSIX ACL entries, observed over read-only SSH on 2026-11-12. The NFS share allow-lists were empty when inspected. `data/backups` and `data/backups/homeassistant`, root-owned permissions, and the unrestricted root-mapped NFS share are tracked in local OpenTofu state. HAOS backup setup and a completed backup on TrueNAS are user-confirmed (2026-11-13). HAOS manages its own mount through its Storage UI. The NFS share ID is 10, recorded from local state; verify on recovery. `data/backups/containers` (restic target for the NixOS containers VM, `1000:1000` mode `770`, NFS share ID 11 restricted to the containers VM address, all clients mapped to `homelab`) was created from a reviewed plan (user-applied 2026-11-27); nothing uses it yet. Optional `data/backups/proxmox` remains planned. See [backup plan](backups.md) and [TrueNAS notes](../truenas/README.md).
-
-Historical storage measurements from the former YAML inventory (not current capacity): pool `data` used 306G with 1.50T available; `data/media` and movies each used 303G, books 28.1M, documents 96K, containers 212M. The additional observed dataset `data/users/lc` mounts at `/mnt/data/users/lc` and used 136K. The containers NFS share ID is 9 (local state); media share IDs are retained in `truenas/tofu/media.tf`. Recheck capacity and identifiers before relying on them.
-
-The 25.10.8 export confirms all five NFS share IDs and the media shares' Mapall mapping to `homelab` (UID/GID 1000). It also records enabled-at-boot NFS/SSH, three NTP servers, a 35-day-threshold scrub schedule, no periodic snapshot tasks, and the then-configured NAS timezone `America/Los_Angeles`. A later user-provided live plan shows `Europe/Chisinau` (2026-11-13); OpenTofu now preserves that current value. Additional definitions were adopted through a user-reported import-only apply on 2026-11-13 (33 imported, 0 added, 0 changed, 0 destroyed); see [configuration coverage and remaining limits](truenas-tofu-coverage.md).
-
-The supplied ZFS property inventory (2026-11-13) confirms all ten non-internal datasets, including `data/users` and `data/users/lc`. Root defaults include LZ4 compression, disabled access-time updates, POSIX ACL type, and discard ACL mode; media uses an inherited `1M` record size from `data/media`. All ten datasets are unencrypted and have no quotas/reservations. The supplied pool status reports a two-disk mirror, ONLINE, with a clean 2026-11-08 scrub. A separate numeric ACL inventory confirms `/mnt/data/users` is `0:0` mode `755`, and `/mnt/data/users/lc` is `3001:3001` mode `774`, with only basic POSIX entries and no default ACLs. Matching non-recursive permission resources and the three additional datasets were included in the user-reported import-only adoption (33 imports, zero remote changes).
-
-Snapshot scope approved on 2026-11-13: `data/containers` daily at 03:00, retained 14 days; `data/media/books` Sunday at 03:15, retained 30 days, in `Europe/Chisinau`. Both tasks exist in local OpenTofu state (books ID 1, containers ID 2); recovery imports are retained. Snapshot operation is user-confirmed (2026-11-13); manual versus scheduled execution was not specified. Telegram test alert delivery works (user-confirmed); the fresh export confirms its target ID 3, enabled at NOTICE severity. The user confirmed its import-only apply (1 imported, zero remote changes), and local state confirms adoption. Local SSH state also confirms `weak_ciphers = []`; SSH access after hardening is user-confirmed (2026-11-13).
-
-## Target VM directory layout
-
-Supporting changes now target Komodo bootstrap at `/home/debian/bootstrap/komodo` and a single Komodo-managed checkout at `/home/debian/homelab-gitops`. App configs remain beside their Compose files; Komodo's database, keys, and dumps stay beside the separate bootstrap copy. Ansible's app preparation scans only `containers/`, excluding manager definitions under `bootstrap/`, and its mirror reads keys from `/home/debian/bootstrap/komodo/keys` while keeping existing NAS destinations. The user confirms the bootstrap/shared Repo migration and app deployments work (2026-11-14); post-migration backups remain unverified. See [layout, bootstrap, and migration](komodo-layout.md).
-
-## What is authoritative today?
-
-- **Live state:** PVE, HAOS, TrueNAS, and Debian VM 200 at DHCP address `<containers-address>` (user-reported OpenTofu output). The next recreation is intended to use the PVE name and hostname `containers`. Experimental template 9000 remains absent.
-- **Compose:** the tracked files under `containers/` preserve selected configurations for recovery. Docker Engine, Ansible host configuration, and the NFS mounts are active on Debian (user-reported); CWA, Jellyfin, qBittorrent, and Newt now deploy through Komodo linked Stacks from the shared Git checkout (user-confirmed 2026-11-14). Dockge's reference definition is retained for now; no live change was made.
-- **TrueNAS:** This inventory records observed storage plus explicitly labeled plans. The container data dataset and read/write NFS share are configured; UID/GID 1000 and mode 770 are verified. The NFS share has no host/network allowlist, so any client that can reach TrueNAS can request it. The user reports removing the former empty dataset and share with OpenTofu; a read-only check confirmed the dataset is absent. TrueNAS state is ignored by Git; the chosen recovery method is [re-import from live resources](opentofu-state-recovery.md), not external state backups.
-- **PVE:** `docs/recovery.md` records observed host and HAOS settings. Debian VM 200 is live; its next recreation is defined in Git with the name `containers`. Template 9000 remains destroyed and HAOS VM 201 remains managed. The state is ignored by Git; [re-import from live resources](opentofu-state-recovery.md) is the chosen recovery method. The full recovery workflow remains untested.
-- **Backups:** manual rsync config mirrors to `data/containers` completed successfully (user-reported 2026-11-12). A manual app-config restore also worked (user-reported), and Vault/password are backed up in Bitwarden. HAOS backup setup and a completed backup on TrueNAS are user-confirmed (2026-11-13). The HAOS emergency kit is stored in Bitwarden (user-confirmed 2026-11-13). HAOS automatic backups run weekly with three retained copies, plus occasional manual backups (user-confirmed 2026-11-13). HAOS recovery is accepted without a restore test (user decision 2026-11-13). Snapshots and Komodo restore testing remain pending; see [backup status and plan](backups.md).
-- **Secrets and state:** live outside Git. See `AGENTS.md` for repository handling rules.
+- **Proxmox host and VMs:** `proxmox/install/` and `proxmox/tofu/`. State is local and ignored by Git; lost state is recovered by [re-importing live resources](opentofu-state-recovery.md).
+- **Containers VM OS:** the NixOS flake. Deployed from the laptop with `nixos-rebuild switch --flake .#containers --target-host root@<containers-address>`; there are no automatic upgrades.
+- **Apps:** `containers/<app>/compose.yaml` on `master`, deployed by Komodo from its own clones. Automatic redeploy after a merge is not configured yet (open question).
+- **TrueNAS:** `truenas/tofu/` for the datasets, shares, permissions, snapshots, services and alert targets it declares; everything else is live configuration only (see [coverage](truenas-tofu-coverage.md)).
+- **HAOS:** its own configuration and backups; only the VM hardware is in OpenTofu.
+- **Secrets:** the private `homelab-secrets` repository (sops + age); the admin age key is backed up in Bitwarden. Never in this repository.
+- **Backups and recovery:** [backups](backups.md) and [recovery](recovery.md).

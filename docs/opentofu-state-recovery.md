@@ -30,6 +30,6 @@ Saved plans can contain sensitive values; keep them local and ignored. Import bl
 
 - Imports require surviving remote objects. They cannot recover deleted VMs, datasets, or application data. For an intentional new build, adjust the relevant import blocks in a separately reviewed creation change.
 - Original image sources, file source metadata, and other creation-time inputs may not be recoverable. Review VM disk import settings, Cloud-Init differences, and bootstrap-file replacement proposals carefully; do not replace a running VM or its disk merely to reconcile new state.
-- Credentials, private keys, and secrets unavailable from the live API still require separate recovery. The user reports that Ansible Vault and its password are backed up in Bitwarden.
+- Credentials, private keys, and secrets unavailable from the live API still require separate recovery. Host secrets live encrypted in the private `homelab-secrets` repository (sops); the admin age key that decrypts them is backed up in Bitwarden (user-reported).
 
 The full state-loss recovery workflow has not been tested. The existing local state remains intact. See [OpenTofu's import documentation](https://opentofu.org/docs/language/import/) for the declarative import behavior.

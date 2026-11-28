@@ -3,8 +3,7 @@
 # LCernei/homelab-gitops, account LCernei, branch master, resource path
 # containers/komodo/resources.toml. It is not declared here: a sync cannot update its
 # own config while running ("ResourceSync busy").
-# Komodo itself (containers/komodo) is started by NixOS, and Dockge is a reference only:
-# neither gets a Stack here.
+# Komodo itself (containers/komodo) is started by NixOS and gets no Stack here.
 # Field names: client/core/rs/src/entities/stack.rs at Komodo v2.3.4.
 #
 # Each Stack clones the repo itself, into /srv/komodo/stacks/<name>. A shared linked

@@ -102,7 +102,7 @@ proxmox/
 
 ### Phase 4: Verification
 - [ ] Test the recovery path once: HAOS restore (Phase 3), a restic restore of one app (NixOS plan Phase 4).
-- [ ] Update `docs/recovery.md` to the new flow: ISO → `tofu apply` → guest restores. Remove obsolete status notes.
+- [x] Update `docs/recovery.md` to the new flow: ISO → `tofu apply` → guest restores. Remove obsolete status notes (2026-11-28).
 
 ## Open questions
 

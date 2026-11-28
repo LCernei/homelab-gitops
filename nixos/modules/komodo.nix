@@ -33,4 +33,35 @@ in
       TimeoutStartSec = "10min";
     };
   };
+
+  # Periphery bind-mounts the socket file. systemd owns /run/docker.sock, so a dockerd
+  # restart keeps it, but a docker.socket restart creates a new inode while Periphery
+  # (kept running by live-restore) still holds the old one. Restart Periphery only then.
+  systemd.services.komodo-periphery-reconnect = {
+    description = "Restart Komodo Periphery if its Docker socket bind is stale";
+    wantedBy = [ "docker.socket" ];
+    partOf = [ "docker.socket" ];
+    after = [
+      "docker.socket"
+      "docker.service"
+      "komodo.service"
+    ];
+    requires = [ "docker.service" ];
+    path = [ docker ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      if [ "$(docker container inspect --format '{{.State.Running}}' komodo-periphery 2>/dev/null)" != true ]; then
+        exit 0
+      fi
+      host=$(stat --format %i /run/docker.sock)
+      inner=$(docker exec komodo-periphery stat --format %i /var/run/docker.sock 2>/dev/null || true)
+      if [ "$inner" != "$host" ]; then
+        echo "Periphery socket inode '$inner' differs from host '$host'; restarting komodo-periphery"
+        docker restart komodo-periphery
+      fi
+    '';
+  };
 }

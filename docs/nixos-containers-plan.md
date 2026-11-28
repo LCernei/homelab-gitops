@@ -210,12 +210,13 @@ rm -r /run/systemd/system/mnt-data-media-documents.mount.d
 systemctl daemon-reload
 systemctl reset-failed mnt-data-media-documents.mount docker.socket docker
 systemctl start mnt-data-media-documents.automount docker.socket docker komodo
-docker ps --format '{{.Names}}\t{{.Status}}'   # uptimes unchanged
+docker ps --format '{{.Names}}\t{{.Status}}'   # uptimes unchanged, except komodo-periphery
+journalctl -u komodo-periphery-reconnect -b   # "restarting komodo-periphery"
 ```
 
 Scope: the guard keeps `dockerd` from starting without its mounts, which covers a boot with the NAS down. If a mount drops while the daemon runs, systemd stops `dockerd`, but with `live-restore` the containers keep running; their bind mounts point at the hung NFS mount, not at the local directory, so they cannot write to the root disk.
 
-Side effect found on 2026-11-28: Periphery bind-mounts the socket *file* `/var/run/docker.sock`. A Docker restart creates a new socket, but with `live-restore` Periphery keeps running on the old inode and logs `Cannot connect to the Docker daemon` until it is restarted (`docker restart komodo-periphery`). It was broken from the mount guard test until the Phase 4 restore test. See `TASKS.md`.
+Side effect found on 2026-11-28: Periphery bind-mounts the socket *file* `/var/run/docker.sock`. systemd owns that socket (`docker.socket`) and passes it to `dockerd`, so restarting `docker.service` alone keeps the file. Stopping `docker.socket`, as this test does, creates a new socket on the next start, while Periphery (kept running by `live-restore`) still holds the old inode and logs `Cannot connect to the Docker daemon`. It was broken from the mount guard test until the Phase 4 restore test. Fix (2026-11-28, not yet deployed): `komodo-periphery-reconnect.service` (`nixos/modules/komodo.nix`) is wanted by and part of `docker.socket`. Each time the socket starts, it compares the host socket's inode with the one inside Periphery and runs `docker restart komodo-periphery` only when they differ; app containers are not touched.
 
 #### Restoring app configs
 
@@ -271,9 +272,10 @@ docker start komodo-core
 Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-remote` timed out, plain `ssh -T` worked). The deploy then used the local secrets checkout at the locked commit: `--override-input secrets path:<path>/homelab-secrets`.
 
 ### Phase 5: Clean up and publish
-- [ ] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `containers/dockge/`, `containers/trek/` and TREK references in docs.
-- [ ] Remove the Debian cloud-init snippet and image resources if no longer used as the install bootstrap.
-- [ ] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes.
+- [x] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `containers/dockge/`, `containers/trek/` and their references outside the docs rewritten below (2026-11-28). Ansible is dropped from `devenv.nix`; `.env.example` comments point at `homelab-secrets`. The local Vault ciphertext was deleted too (user request, 2026-11-28); a copy with its password stays in Bitwarden.
+- [x] Keep the Debian cloud-init snippet and image resources (2026-11-28): they are still the nixos-anywhere install bootstrap for VM 200 (`proxmox/tofu/containers_vm.tf`), needed again in Stage 8 Phase 3.
+- [ ] Remove the `/mnt/data/containers` mount (Phase 3 restore source) from `nixos/modules/nas-mounts.nix`; deploy.
+- [x] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes (2026-11-28). The README and link anchors were updated with them. Not rewritten: `truenas/README.md`, `truenas/tofu/README.md` and `docs/hardware.md` still describe the Debian host in places.
 - [ ] Rewrite or squash Git history before publishing: addresses and VM MACs are in past commits (e.g. `git filter-repo --replace-text` with the values from `network.json`, or one fresh orphan commit). Then grep the history for the old literals.
 - [ ] Re-run the secret scan, then make the repository public.
 

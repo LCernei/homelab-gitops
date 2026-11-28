@@ -36,7 +36,7 @@ in
     serviceConfig.SupplementaryGroups = [ "homelab" ];
   };
 
-  # External bridge network shared by the app stacks (replaces the Ansible task).
+  # External bridge network shared by the app stacks.
   systemd.services.docker-network-ingress = {
     description = "Create the Docker ingress network";
     after = [ "docker.service" ];

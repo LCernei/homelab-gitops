@@ -20,7 +20,7 @@ Configuration uses a Pangolin dashboard hostname and a base domain; both are omi
 
 The live configuration and application state are in `/opt/pangolin/config`, alongside `/opt/pangolin/docker-compose.yml`. The directory also contains `privateConfig.yml`; its contents were not recorded. Preserve the entire directory as a protected backup, including SQLite, generated keys, and ACME state. Do not commit or paste `config/key`, `config/privateConfig.yml`, `config/letsencrypt/acme.json`, `config/db/db.sqlite`, or other secret-bearing files into Git or tickets. The tracked documentation intentionally records paths and non-secret settings only.
 
-The existing Ansible Vault example has a `PANGOLIN_ENDPOINT` placeholder used by the Newt client; the live deployment's exact secret-delivery path was not inspected. Confirm that the Vault value and its password are backed up before relying on Newt recovery.
+The Newt client on the containers VM reads `PANGOLIN_ENDPOINT`, `NEWT_ID` and `NEWT_SECRET` from the private `homelab-secrets` repository (sops-nix, `newt:` in `containers.yaml`); the admin age key that decrypts it is backed up in Bitwarden. NixOS renders them to `/run/compose-env/newt.env` (`nixos/modules/secrets.nix`).
 
 ## Improvement ideas
 

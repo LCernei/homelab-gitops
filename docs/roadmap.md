@@ -11,7 +11,7 @@ flowchart TB
         router[Router DHCP reservations<br/>fallback resolver]
         dns[Technitium DNS<br/>friendly local names]
         proxy[Local reverse proxy<br/>HTTPS and host routing]
-        containers[Debian containers VM]
+        containers[NixOS containers VM]
         apps[Jellyfin · CWA · qBittorrent · Newt<br/>future Pocket ID / TrueCommand]
         ha[Home Assistant OS VM]
         pve[Proxmox VE]
