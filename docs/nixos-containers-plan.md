@@ -148,6 +148,7 @@ Where the code differs from, or adds to, the design above:
 - **GPU:** Jellyfin maps `/dev/dri`; GIDs `render` 303 and `video` 26 (the NixOS static IDs, pinned in `hardware.nix`).
 - **Renovate** handles the Compose image tags only (Komodo Core/Periphery grouped; MongoDB majors need dashboard approval). `flake.lock` updates stay manual (`nix flake update`): Renovate cannot fetch the private `secrets` input.
 - **No `bootstrap/` folder (2026-11-28):** Komodo's Compose file moved to `containers/komodo/` and Dockge's reference to `containers/dockge/`. NixOS starts Komodo from the flake, so a separate bootstrap tree is no longer needed. Do not create Komodo Stacks for `komodo` or `dockge`. The Ansible bootstrap playbook still reads `bootstrap/` and is retired with the rest of `ansible/` in Phase 5.
+- **Pin correction (2026-11-28):** Jellyfin `10.11.11` and qBittorrent `5.1.4` were downgrades: the old VM ran Jellyfin 12.4.0 (the 12.x series follows 10.11) and qBittorrent 5.3.0. Repinned to the newest releases that day: Jellyfin `12.4.20261026-211555`, qBittorrent `5.3.1_v2.1.3-ls490`; CWA, Newt, MongoDB and Komodo were already current. Renovate's version rules now match both tag formats.
 - **Image pins (2026-11-27):** Komodo 2.3.4, MongoDB 9.0.8 (what `mongo:latest` was; the database was initialized with `latest` on 2026-11-14, so confirm the live version before restoring), CWA v4.0.8, Jellyfin 10.11.11, qBittorrent 5.1.4-r3-ls453, Newt 1.20.1. None of these are verified against what runs today.
 
 Install (Phase 3) with the pre-generated host key:
