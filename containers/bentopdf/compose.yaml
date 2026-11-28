@@ -1,0 +1,18 @@
+name: bentopdf
+services:
+  bentopdf:
+    # Self-Hosted build (all tools, no marketing pages). Static site served by nginx on
+    # 8080; PDFs are processed in the browser, so there is no state, secret or mount.
+    image: bentopdfteam/bentopdf-simple:2.8.12
+    container_name: bentopdf
+    restart: unless-stopped
+    ports:
+      - 3000:8080
+    networks:
+      - default
+      - ingress
+networks:
+  default: {}
+  ingress:
+    external: true
+    name: ingress

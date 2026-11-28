@@ -83,3 +83,13 @@ repo = "LCernei/homelab-gitops"
 git_account = "LCernei"
 branch = "master"
 run_directory = "containers/newt"
+
+[[stack]]
+name = "bentopdf"
+deploy = true
+[stack.config]
+server = "containers"
+repo = "LCernei/homelab-gitops"
+git_account = "LCernei"
+branch = "master"
+run_directory = "containers/bentopdf"
