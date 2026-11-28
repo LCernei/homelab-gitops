@@ -187,7 +187,7 @@ shred -u "$d/etc/ssh/ssh_host_ed25519_key"; rm -rf "$d"
   The Stacks are declared in [`containers/komodo/resources.toml`](../containers/komodo/resources.toml); the sync itself exists only in the UI (name `homelab-gitops`, repo `LCernei/homelab-gitops`, account `LCernei`, branch `master`, resource path `containers/komodo/resources.toml`). Each Stack clones the repo into `/srv/komodo/stacks/<name>`. Core clones the private repo with a read-only GitHub token from `homelab-secrets` (`komodo/GITHUB_TOKEN`). `km` (inside `komodo-core`) needs a Komodo API key to deploy; none exists yet.
 - [x] Verify each app in its UI (user-reported 2026-11-28: all apps look fine). VA-API works inside the Jellyfin container (iHD driver, `renderD128`).
 - [x] Newt/Pangolin routes work from outside the LAN (user-reported 2026-11-28).
-- [ ] Confirm a real Jellyfin hardware transcode.
+- [x] Confirm a real Jellyfin hardware transcode (2026-11-28): the ffmpeg log shows VA-API decode and scaling on `renderD128` (iHD) and `h264_qsv` encode, at about 8× real time; playback with a live quality change looked fine (user-reported).
 - [ ] Test the mount guard: with one NFS export unavailable, Docker must not start.
 
 #### Restoring app configs
