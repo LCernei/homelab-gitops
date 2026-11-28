@@ -215,6 +215,8 @@ docker ps --format '{{.Names}}\t{{.Status}}'   # uptimes unchanged
 
 Scope: the guard keeps `dockerd` from starting without its mounts, which covers a boot with the NAS down. If a mount drops while the daemon runs, systemd stops `dockerd`, but with `live-restore` the containers keep running; their bind mounts point at the hung NFS mount, not at the local directory, so they cannot write to the root disk.
 
+Side effect found on 2026-11-28: Periphery bind-mounts the socket *file* `/var/run/docker.sock`. A Docker restart creates a new socket, but with `live-restore` Periphery keeps running on the old inode and logs `Cannot connect to the Docker daemon` until it is restarted (`docker restart komodo-periphery`). It was broken from the mount guard test until the Phase 4 restore test. See `TASKS.md`.
+
 #### Restoring app configs
 
 Run on the VM as `lc`, before any app Stack exists in Komodo, so no app is writing to its config. The copy runs as `homelab` (UID 1000): the NFS export squashes root, and files land owned `1000:1000` in the directories `appdata-dirs` already created. The host has no `rsync` package, so take it from nixpkgs. Do a dry run first.
@@ -236,7 +238,7 @@ sudo find /srv/appdata/{cwa,jellyfin,qbittorrent} \( ! -user 1000 -o ! -group 10
 
 ### Phase 4: Backups
 - [x] Enable restic; run, then test a restore of one app's config (2026-11-28). Password `restic/RESTIC_PASSWORD` added to `homelab-secrets` (`11f736c`); `homelab.backups.enable = true`. The first manual run initialized the repository on the NAS share (`nfs4`, files `1000:1000`) and saved snapshot `fede66e4`: 286 files, 43 MiB (33 MiB stored) in 4 s; the timer runs daily at 03:30. A restore of qBittorrent's config into `/root/restore-test` gave 16 files, `1000:1000`, identical to the live copy except the live `ipc-socket`. [Commands](#restic-commands).
-- [ ] Verify Komodo DB dumps and a test restore. Dumps exist: Komodo's scheduled backup wrote `/srv/appdata/komodo/backups/2026-11-28_01-00-00` (one `.gz` per collection), and that folder is in the snapshot. Not yet tested: restoring a dump into MongoDB.
+- [x] Verify Komodo DB dumps and a test restore (2026-11-28). Komodo's scheduled backup wrote `2026-11-28_01-00-00` (one `.gz` per collection). End-to-end test: a fresh dump (`km database backup`), backed up by restic, deleted, restored from restic (checksums match), then restored into the live MongoDB with Core stopped. All collections came back with the same document counts (4 Stacks `cwa,jellyfin,newt,qbittorrent`, Sync `homelab-gitops`, 3 Procedures, 1 Server, 1 User); only `Stats` grew, from Core's per-minute writes. Core came back (HTTP 200), Periphery reconnected, apps untouched. [Commands](#komodo-database-restore).
 
 #### restic commands
 
@@ -251,6 +253,20 @@ diff -r /root/restore-test/srv/appdata/<app> /srv/appdata/<app>
 ```
 
 For a real restore, stop the app's Stack in Komodo first and restore with `--target /`.
+
+#### Komodo database restore
+
+As root on the VM. `km database restore` writes to a separate *target* database (default `localhost`), so pass the target settings; the password comes from the env file inside the container. Pick the dump folder from `/srv/appdata/komodo/backups` (restore it from restic first if needed).
+
+```sh
+CF=$(systemctl show -p ExecStart komodo | grep -o -e "--file [^ ]*" | cut -d" " -f2)
+docker stop komodo-core
+docker compose --project-name komodo --file "$CF" --project-directory /srv/appdata/komodo run --rm --no-deps \
+  -e KOMODO_CLI_DATABASE_TARGET_ADDRESS=mongo:27017 -e KOMODO_CLI_DATABASE_TARGET_USERNAME=komodo \
+  -e KOMODO_CLI_DATABASE_TARGET_DB_NAME=komodo --entrypoint sh core \
+  -c 'KOMODO_CLI_DATABASE_TARGET_PASSWORD="$KOMODO_DATABASE_PASSWORD" exec km database restore -y -r <dump-folder>'
+docker start komodo-core
+```
 
 Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-remote` timed out, plain `ssh -T` worked). The deploy then used the local secrets checkout at the locked commit: `--override-input secrets path:<path>/homelab-secrets`.
 
