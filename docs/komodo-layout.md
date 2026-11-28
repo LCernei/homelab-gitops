@@ -70,4 +70,14 @@ The Procedure `auto-sync`, declared in `resources.toml`, runs every 15 minutes (
 - **Add an app:** create `containers/<app>/compose.yaml` with absolute bind paths under `/srv/appdata/<app>` and pinned images; add its directories to `homelab.appdata.directories` (`nixos/modules/appdata.nix`), its secrets to `secrets.nix`, and any NAS mount to `nas-mounts.nix`; check whether restic needs an exclude; add a `[[stack]]` to `resources.toml`. Deploy NixOS from the branch **before merging**: auto-sync deploys the new Stack within 15 minutes of the merge, and without its directories and env file Docker would create missing bind paths owned by root. Record the app in the [inventory](inventory.md) and its backup scope in [backups](backups.md).
 - **Remove an app:** destroy the Stack in Komodo, then remove its folder, `resources.toml` entry and NixOS entries. App data under `/srv/appdata/<app>` is not deleted automatically.
 
-The `km` CLI inside `komodo-core` needs a Komodo API key to deploy; none exists yet. Database backup and restore work without one (see [backups](backups.md#komodo-database)).
+## API key
+
+The API key lives in `homelab-secrets/komodo.yaml` (`KOMODO_API_KEY`, `KOMODO_API_SECRET`; admin age key only; the VM does not need it). It belongs to the Komodo user it was created for and has that user's permissions. [`scripts/komodo-api`](../scripts/komodo-api) calls Core's API from the laptop, inside the devenv shell; it passes the key to `curl` on stdin, so it never shows up in the process list or in output:
+
+```sh
+scripts/komodo-api read ListProcedures
+scripts/komodo-api execute RunSync '{"sync":"homelab-gitops"}'
+scripts/komodo-api execute RunProcedure '{"procedure":"auto-sync"}'
+```
+
+Request types and parameters: [Komodo API reference](https://docs.rs/komodo_client/latest/komodo_client/api/index.html). The `km` CLI inside `komodo-core` is not configured with the key; database backup and restore work without one (see [backups](backups.md#komodo-database)).
