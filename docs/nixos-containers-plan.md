@@ -276,8 +276,8 @@ Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-rem
 - [x] Keep the Debian cloud-init snippet and image resources (2026-11-28): they are still the nixos-anywhere install bootstrap for VM 200 (`proxmox/tofu/containers_vm.tf`), needed again in Stage 8 Phase 3.
 - [x] Remove the `/mnt/data/containers` mount (Phase 3 restore source) from `nixos/modules/nas-mounts.nix`; deploy (2026-11-28, user-run; `findmnt` empty, no failed units). The dataset and its NFS share stay on TrueNAS.
 - [x] Rewrite `docs/inventory.md`, `docs/recovery.md`, `docs/backups.md` and `docs/komodo-layout.md` for the new layout; drop obsolete status notes (2026-11-28). The README and link anchors were updated with them. Not rewritten: `truenas/README.md`, `truenas/tofu/README.md` and `docs/hardware.md` still describe the Debian host in places.
-- [ ] Rewrite or squash Git history before publishing: addresses and VM MACs are in past commits (e.g. `git filter-repo --replace-text` with the values from `network.json`, or one fresh orphan commit). Then grep the history for the old literals.
-- [ ] Re-run the secret scan, then make the repository public.
+- [x] Rewrite Git history before publishing (2026-11-28, local only): `git filter-repo --replace-text` and `--replace-message` replaced every `network.json` value in all 34 commits with its placeholder (`<lan-cidr>`, `<gateway>`, `<pve-address>`, `<nas-address>`, `<haos-address>`, `<containers-address>`, `<haos-mac>`, `<containers-mac>`), plus one old Proxmox VM MAC (`<vm-mac>`). A scan of the rewritten history finds no `network.json` value, LAN address or MAC; the final tree is unchanged. `gitleaks git`: 34 commits, no leaks. Not yet force-pushed.
+- [ ] Force-push the rewritten `master`, re-clone everything that tracks it (Komodo Stacks, other checkouts), then make the repository public. Secret scan re-run on the rewritten history (above).
 
 ## Open questions
 
