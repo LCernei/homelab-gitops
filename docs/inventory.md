@@ -41,7 +41,6 @@ Jellyfin, CWA and Newt share the external Docker bridge network `ingress`, creat
 /run/compose-env/           app env files rendered from sops (root, 0400)
 /mnt/data/media/{movies,books,documents}   NFSv4.2 automounts, required by Docker
 /mnt/backups/containers     NFSv4.2 automount, restic repository
-/mnt/data/containers        old config mirror, not required; removal pending (see TASKS.md)
 ```
 
 Mount guard: `docker.service` has `RequiresMountsFor` on `/srv` and the three media mounts, so Docker stays down when one is missing and containers never write into a bare local directory. Tested 2026-11-28 ([procedure](nixos-containers-plan.md#testing-the-mount-guard)). The restic unit likewise requires `/srv` and its repository mount.
@@ -53,7 +52,7 @@ Mount guard: `docker.service` has `RequiresMountsFor` on `/srv` and the three me
 | `data/media/movies` | VM 200 `/mnt/data/media/movies` (Jellyfin, qBittorrent) | `1000:1000` `775`, Mapall `homelab`, no allow-list | None |
 | `data/media/books` | VM 200 `/mnt/data/media/books` (CWA, qBittorrent) | Same as movies | Snapshots Sunday 03:15, kept 30 days |
 | `data/media/documents` | VM 200 `/mnt/data/media/documents` | Same as movies | None |
-| `data/containers` | VM 200 `/mnt/data/containers` (old Debian config mirror, Phase 3 restore source; still holds the old Komodo dumps) | `1000:1000` `770`, NFS share ID 9, no allow-list | Snapshots daily 03:00, kept 14 days |
+| `data/containers` | Not mounted (old Debian config mirror and Phase 3 restore source; still holds the old Komodo dumps) | `1000:1000` `770`, NFS share ID 9, no allow-list | Snapshots daily 03:00, kept 14 days |
 | `data/backups/containers` | VM 200 `/mnt/backups/containers` (restic) | `1000:1000` `770`, NFS share ID 11, restricted to `<containers-address>`, all clients mapped to `homelab` | restic retention (see [backups](backups.md)) |
 | `data/backups/homeassistant` | HAOS network storage `homeassistant` | `0:0` `770`, NFS share ID 10, root mapped, no allow-list (user choice) | HAOS keeps 3 weekly backups |
 | `data/users`, `data/users/lc` | Not exported to the VMs | `0:0` `755`; `3001:3001` `774` | None |

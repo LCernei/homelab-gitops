@@ -49,12 +49,6 @@ in
       "/mnt/data/media/movies".export = "/mnt/data/media/movies";
       "/mnt/data/media/books".export = "/mnt/data/media/books";
       "/mnt/data/media/documents".export = "/mnt/data/media/documents";
-      # Old config mirror: only a restore source during migration (Phase 3), so not
-      # required. Remove once restic backups are tested (Phase 5).
-      "/mnt/data/containers" = {
-        export = "/mnt/data/containers";
-        required = false;
-      };
     };
   };
 }

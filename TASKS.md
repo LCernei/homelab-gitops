@@ -165,7 +165,7 @@ Planned (2026-11-27). Full design, decisions, and phase checklists: [NixOS conta
 - [x] Phase 3: migrate VM 200 (authorized downtime; done 2026-11-28, mount guard tested).
 - [x] Phase 4: restic backups and Komodo dump checks, with restore tests (no PBS, user decision 2026-11-27). Done 2026-11-28: restic enabled, app-config and live Komodo DB restores tested.
 - [x] Decide the fix for Komodo Periphery losing the Docker socket after a `docker.socket` restart (stale file bind with `live-restore`): a `komodo-periphery-reconnect` unit restarts Periphery when its socket inode is stale (user decision 2026-11-28; see the plan's mount guard section).
-- [ ] Deploy `komodo-periphery-reconnect` and test it: `systemctl restart docker.socket`, then confirm Periphery reconnects and app uptimes are unchanged.
+- [x] Deploy `komodo-periphery-reconnect` and test it (2026-11-28, user-run): after `systemctl restart docker.socket` it found the stale inode and restarted only `komodo-periphery`; app uptimes unchanged, no connection errors.
 - [ ] Phase 5: clean up Ansible/Dockge/TREK, rewrite docs, publish.
 
 ## Stage 8: Reinstall Proxmox VE declaratively

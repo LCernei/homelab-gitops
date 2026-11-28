@@ -125,7 +125,7 @@ Fallback without a database dump: log in with the initial admin password from `h
 
 Docker requires `/srv` and the media NFS mounts (`RequiresMountsFor`, `nixos/modules/docker.nix`). If TrueNAS or the data disk is unavailable at boot, Docker and Komodo stay down while SSH still works (`/srv` and the NFS mounts are `nofail`). Bring the mount back, then `systemctl start docker komodo`. If a mount drops while Docker runs, systemd stops `dockerd`; with `live-restore`, the containers keep running against the hung NFS mount, not the local directory. Test procedure: [Testing the mount guard](nixos-containers-plan.md#testing-the-mount-guard).
 
-Komodo Periphery bind-mounts the Docker socket file. When `docker.socket` restarts, `komodo-periphery-reconnect.service` restarts Periphery if it still holds the old socket. The fix is in `nixos/modules/komodo.nix`; deploying and testing it is still open (`TASKS.md`). Until then, run `docker restart komodo-periphery` by hand after a socket restart.
+Komodo Periphery bind-mounts the Docker socket file. When `docker.socket` restarts, `komodo-periphery-reconnect.service` restarts Periphery if it still holds the old socket. It is defined in `nixos/modules/komodo.nix` and was tested on 2026-11-28; check `journalctl -u komodo-periphery-reconnect` after a socket restart.
 
 ## OpenTofu state
 
