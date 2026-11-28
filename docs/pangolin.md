@@ -54,6 +54,28 @@ A change to only a health check reaches Newt on its next reconnect, not when the
 
 Allowed: Europe (UN M.49 region 150) without Russia and Belarus, plus Turkey and Cyprus. cwa, jellyfin and BentoPDF get them from the blueprint. cwa blocks every other region first so its Kobo bypass is limited too. Home Assistant and Music Assistant are dashboard-managed; give them the same six rules: deny country RU, deny country BY, pass region 150, pass country TR, pass country CY, deny country ALL (priorities 1–6). The rules don't cover the Pangolin dashboard itself. The GeoLite2 databases update weekly (below).
 
+## Email (SMTP)
+
+Status: working since 2026-11-28. A test invite arrived with SPF, DKIM and DMARC passing, but Gmail put it in spam ("similar to messages that were identified as spam in the past"): probably the stock invite template, plus a `.top` sender with links to the base domain. Workaround: invitees mark it "Not spam", or get the invite link from the dashboard over another channel. Sending from the base domain might help partly; not done for now (user decision). Expected volume is about five mails a month (invites, password resets).
+
+- **Provider:** SMTP2GO free plan. The account is registered to an address on the base domain that Porkbun forwards to the user's mailbox (Porkbun hosts DNS and forwarding; it can't send).
+- **DNS (Porkbun):** SMTP2GO sender domain verified (DKIM, return-path and link CNAMEs). Root SPF stays Porkbun's (`include:_spf.porkbun.com`); SMTP2GO aligns through its return-path subdomain. Existing DMARC `p=quarantine`, reports to MXToolbox.
+- **Checked:** a test with `swaks` (587, STARTTLS) sent directly to Gmail arrived in the inbox with SPF, DKIM (signed by the base domain) and DMARC all passing. A test to the forwarded address landed in spam: forwarding breaks SPF, and `p=quarantine` applies. Pangolin mails users directly, so this doesn't affect it. Use `--protect-prompt --hide-all` with swaks: its transcript otherwise shows the login in base64.
+- **Applied `config.yml`** (keys from the [config reference](https://docs.pangolin.net/self-host/advanced/config-file), 1.27.1):
+
+  ```yaml
+  email:
+    smtp_host: mail.smtp2go.com
+    smtp_port: 587
+    smtp_secure: false   # true only for 465 (implicit TLS)
+    smtp_user: <smtp2go-user>
+    no_reply: noreply@<base-domain>
+  flags:
+    require_email_verification: false  # kept off: sign-up is invite-only, and it would add a mail that may land in spam
+  ```
+
+  The sender is the SMTP2GO-verified domain, not Pangolin's base domain (user decision). The password is in `config/smtp_pass` (600, no trailing newline), read through `EMAIL_SMTP_PASS_FILE: /app/config/smtp_pass` in the `pangolin` service's `environment:`; it is not in `config.yml`. Pre-change copies: `config.yml.pre-smtp`, `docker-compose.yml.pre-smtp`. After `docker compose up -d pangolin` the container was healthy in about 15 s, migrations were a no-op, all three Newt sites reconnected, and the startup log showed no errors (Pangolin doesn't test SMTP at start). `smtp_secure: false` on 587 works (STARTTLS; the docs don't state it).
+
 ## Improvement ideas
 
 These are review items, not changes made to the live stack:
