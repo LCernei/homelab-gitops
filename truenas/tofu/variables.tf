@@ -5,7 +5,7 @@ variable "truenas_endpoint" {
 }
 
 variable "truenas_api_key" {
-  description = "API key for the TrueNAS provider. Supply via TF_VAR_truenas_api_key."
+  description = "API key for the TrueNAS provider. Supply via TF_VAR_truenas_api_key from homelab-secrets/truenas.yaml (sops exec-env)."
   type        = string
   sensitive   = true
 }
