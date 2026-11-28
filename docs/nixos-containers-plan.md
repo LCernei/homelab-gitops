@@ -142,7 +142,7 @@ Where the code differs from, or adds to, the design above:
 - **Periphery** binds `/srv/komodo` only (not all of `/srv`): app Compose files use absolute bind paths, which the host daemon resolves, so Periphery does not need to see `/srv/appdata`. `PERIPHERY_REPO_DIR` is dropped (default `/srv/komodo/repos`).
 - **App directories** come from the `appdata-dirs` oneshot (`RequiresMountsFor=/srv`, required by Docker), not `systemd.tmpfiles`: tmpfiles also runs during activation and would create them on the root disk if `/srv` were missing. `/srv` is `nofail`, so the host still boots and SSH works without the data disk; Docker and Komodo stay down.
 - **`/mnt/data/containers`** stays mounted, but not required, as the Phase 3 restore source. Remove it in Phase 5.
-- **Backups:** `nixos/modules/backups.nix` is written but disabled (`homelab.backups.enable`) until Phase 2 creates the dataset and `restic/RESTIC_PASSWORD` exists. The live MongoDB files are excluded; Komodo's dumps are backed up instead.
+- **Backups:** `nixos/modules/backups.nix`, enabled in Phase 4 (2026-11-28). The live MongoDB files are excluded; Komodo's dumps are backed up instead.
 - **Users:** admin `lc` (UID 1001, wheel, no password), `homelab` 1000:1000, root with the same SSH key. `mutableUsers = false` and no passwords also means no console login: recovery goes through SSH or a rescue ISO.
 - **Boot:** systemd-boot, UEFI only (user choice 2026-11-27, no GRUB). GPT with a 1 GiB ESP; `canTouchEfiVariables = false`, booting via the fallback `EFI/BOOT/BOOTX64.EFI`. Requires OVMF on VM 200 (Phase 2). disko targets `/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0`, so it never picks the data disk.
 - **GPU:** Jellyfin maps `/dev/dri`; GIDs `render` 303 and `video` 26 (the NixOS static IDs, pinned in `hardware.nix`).
@@ -235,8 +235,24 @@ sudo find /srv/appdata/{cwa,jellyfin,qbittorrent} \( ! -user 1000 -o ! -group 10
 - **Skipped:** `dockge/data` (Dockge dropped) and `trek/state` (TREK dropped). CWA ingest was never mirrored.
 
 ### Phase 4: Backups
-- [ ] Enable restic; run, then test a restore of one app's config.
-- [ ] Verify Komodo DB dumps and a test restore.
+- [x] Enable restic; run, then test a restore of one app's config (2026-11-28). Password `restic/RESTIC_PASSWORD` added to `homelab-secrets` (`11f736c`); `homelab.backups.enable = true`. The first manual run initialized the repository on the NAS share (`nfs4`, files `1000:1000`) and saved snapshot `fede66e4`: 286 files, 43 MiB (33 MiB stored) in 4 s; the timer runs daily at 03:30. A restore of qBittorrent's config into `/root/restore-test` gave 16 files, `1000:1000`, identical to the live copy except the live `ipc-socket`. [Commands](#restic-commands).
+- [ ] Verify Komodo DB dumps and a test restore. Dumps exist: Komodo's scheduled backup wrote `/srv/appdata/komodo/backups/2026-11-28_01-00-00` (one `.gz` per collection), and that folder is in the snapshot. Not yet tested: restoring a dump into MongoDB.
+
+#### restic commands
+
+As root on the VM. `restic-appdata` is the NixOS wrapper with the repository and password set.
+
+```sh
+systemctl start restic-backups-appdata      # manual run (same as the timer)
+journalctl -u restic-backups-appdata -n 40 --no-pager
+restic-appdata snapshots
+restic-appdata restore latest --include /srv/appdata/<app> --target /root/restore-test
+diff -r /root/restore-test/srv/appdata/<app> /srv/appdata/<app>
+```
+
+For a real restore, stop the app's Stack in Komodo first and restore with `--target /`.
+
+Note: while this was done (2026-11-28), git over SSH to GitHub hung (`git ls-remote` timed out, plain `ssh -T` worked). The deploy then used the local secrets checkout at the locked commit: `--override-input secrets path:<path>/homelab-secrets`.
 
 ### Phase 5: Clean up and publish
 - [ ] Delete `ansible/`, the Ansible Vault example, `ansible/templates`, `containers/dockge/`, `containers/trek/` and TREK references in docs.
