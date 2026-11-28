@@ -34,22 +34,40 @@ A change to only a health check reaches Newt on its next reconnect, not when the
 
 2026-11-28: Pangolin 1.26.0 → 1.27.1 and Traefik v3.7.19 → v3.7.20 (Pangolin's installer stays on Traefik v3.7.x); Gerbil 1.6.0 and Badger v1.8.0 were already current. Procedure: pull the new images, copy `docker-compose.yml` to `docker-compose.yml.pre-<version>`, edit the tags, `docker compose down`, back up with `umask 077; tar czf /root/pangolin-backup-<date>-pre-<version>.tgz -C /opt pangolin`, `docker compose up -d`. Pangolin migrates the database on start and can't be downgraded without the backup. After the update the database migrations completed, all three Newt sites reconnected, and the resources answered from outside with an SSO redirect (`/kobo/` reached CWA without SSO).
 
+## Hardening applied
+
+2026-11-28, on the host (not tracked here):
+
+- SSH keys only: `/etc/ssh/sshd_config.d/10-hardening.conf` sets `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`. It sorts before cloud-init's `50-cloud-init.conf` (`PasswordAuthentication yes`); sshd keeps the first value. Before: password login for root, about 10,600 failed logins in 24 hours. Checked: key login works, password login is refused.
+- LLMNR off: `/etc/systemd/resolved.conf.d/no-llmnr.conf` (`LLMNR=no`); nothing listens on 5355, DNS still resolves.
+- `/opt/pangolin/config` and `config/db` are 700; `config.yml`, `key`, `privateConfig.yml`, `db.sqlite` and `acme.json` are 600. All three containers run as root, so they still read them; Pangolin stayed healthy.
+
+- Also in `10-hardening.conf`: `X11Forwarding no`, `AllowTcpForwarding no`, `MaxAuthTries 3`.
+- unattended-upgrades also installs Docker CE: `/etc/apt/apt.conf.d/52unattended-upgrades-docker` (`origin=Docker,archive=${distro_codename},label=Docker CE`; Docker's repository has no codename). Reboots stay manual.
+- `/etc/docker/daemon.json`: `json-file` logs rotated at 10 MB × 3, `live-restore`, `no-new-privileges`. Containers were recreated so the log options apply; `NoNewPrivs: 1` checked in the Pangolin container.
+- `config.yml`: `anonymous_usage: false`, `disable_user_create_org: true`.
+- CrowdSec `v1.8.2` as service `crowdsec` in the Compose project, from Pangolin's installer templates (`install/config/crowdsec/` at 1.27.1) with these changes: no published metrics port, default ban-only profiles (no captcha), pinned image, and a bouncer that fails open (`updateMaxFailure: -1`, AppSec failure/unreachable don't block) and trusts no forwarded headers (Traefik is the edge; it sees real client IPs). Collections: `crowdsecurity/traefik`, `appsec-virtual-patching`, `appsec-generic-rules`. Traefik loads the bouncer plugin `v1.8.2` as middleware `crowdsec@file` on `websecure`, so it covers the dashboard and every resource; it writes a JSON access log to `config/traefik/logs/access.log` (rotated daily by `/etc/logrotate.d/traefik-access`, 7 days), which CrowdSec reads. The bouncer key is in `/opt/pangolin/.env` (`CROWDSEC_BOUNCER_KEY`, 600) and `dynamic_config.yml` (600). Pre-change copies: `*.pre-crowdsec` next to each edited file. The console enrollment error in CrowdSec's log is expected (not enrolled).
+
+- GeoLite2 Country and ASN update weekly: `pangolin-geoip-update.timer` (Sundays 04:30 UTC, up to 30 min random delay) runs `/usr/local/sbin/pangolin-geoip-update`. It downloads from the mirror Pangolin's installer uses (`GitSquared/node-geolite2-redist`, no MaxMind account), checks each archive's SHA-256, replaces a database only if it changed, and then restarts the `pangolin` container, which reads them only at start (resources briefly fail auth during the restart). First run 2026-11-28: build of 2026-11-27, replacing June 2025 files; lookups checked.
+
+### Country rules
+
+Allowed: Europe (UN M.49 region 150) without Russia and Belarus, plus Turkey and Cyprus. cwa, jellyfin and BentoPDF get them from the blueprint. cwa blocks every other region first so its Kobo bypass is limited too. Home Assistant and Music Assistant are dashboard-managed; give them the same six rules: deny country RU, deny country BY, pass region 150, pass country TR, pass country CY, deny country ALL (priorities 1–6). The rules don't cover the Pangolin dashboard itself. The GeoLite2 databases update weekly (below).
+
 ## Improvement ideas
 
 These are review items, not changes made to the live stack:
 
-- **SSH (high priority):** `PasswordAuthentication yes` and `PermitRootLogin yes`; the journal showed about 10,600 failed SSH logins in 24 hours (2026-11-28). Set `PasswordAuthentication no` and `PermitRootLogin prohibit-password` after confirming key login and the provider's console access.
-- **No host firewall:** the nftables input hook has no filtering chain, and fail2ban is not running. Everything listening is reachable, including systemd-resolved's LLMNR on TCP/UDP 5355. Disable LLMNR (`LLMNR=no` in `resolved.conf`) and restrict the provider firewall to TCP 22, 80, 443 and UDP 443, 51820, 21820. A host firewall such as ufw does not cover Docker-published ports.
-- **Pending OS updates:** a reboot is required, and Docker's own packages (docker-ce, compose plugin) are upgradable; unattended-upgrades is active but does not cover the Docker repository.
-- **File permissions:** `config.yml` (holds the server secret), `key` and `db/db.sqlite` are mode 644; `acme.json` is 600. Make `config/` 700 and those files 600.
+- **Firewall:** the IONOS cloud firewall (dashboard) allows TCP 22, 80, 443 and UDP 51820 from anywhere (8080 and 8443 removed by the user, 2026-11-28); there is no host firewall. UDP 21820 (Pangolin client hole punching) and UDP 443 (HTTP/3) are not allowed: add 21820 if Pangolin clients should connect directly; HTTP/3 falls back to TCP.
+- **Pending reboot** (user will do it). Docker was updated to 29.10.1 by the user.
 - **Not in Git:** the Compose file and non-secret config could be tracked here, with `config.yml`'s secret supplied separately.
 - Review `api.insecure: true` in Traefik. The Compose file does not publish port 8080 directly, but the setting enables Traefik's unauthenticated dashboard/API listener inside the shared Gerbil network namespace. Disable it or use a protected dashboard route if operationally needed.
 - Review `serversTransport.insecureSkipVerify: true`. It disables certificate verification for TLS upstreams; remove it unless a documented backend requires that exception.
-- Confirm whether Pangolin's `allow_raw_resources: true` is needed, and restrict it if not. Review signup and email-verification policy against the intended invitation model; those flags are present in the live config, but their effective values were not recorded here.
+- Confirm whether Pangolin's `allow_raw_resources: true` is needed (no TCP/UDP resources exist), and restrict it if not.
 - Review the `SYS_MODULE` capability for Gerbil and drop any capability not required by the deployed version and tunnel mode. Keep the port mappings and network behavior unchanged until that is verified.
 - Add a protected, tested backup/restore procedure for the SQLite database, key, ACME state, and configuration. Current container-config mirror procedures do not cover this host.
 - Add monitoring for container health, certificate renewal, disk use, and tunnel reachability. The observed status command showed containers as running, not their health or end-to-end availability.
-- Record the external firewall/provider rules and a recovery method for this host. The Compose port bindings listen on all interfaces; the upstream firewall policy was not inspected.
+- Record a recovery method for this host (rebuild from the backup tarball, DNS, IONOS firewall).
 
 ## Not verified
 

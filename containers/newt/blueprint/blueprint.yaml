@@ -4,6 +4,10 @@
 # Omitted fields take Pangolin's defaults: resources and targets enabled, SSL on, health
 # checks over HTTP every 30 s. Three failed checks in a row mark a target unhealthy, which
 # takes it out of routing.
+# Rules run in priority order and the first match wins: deny blocks, pass goes on to
+# SSO, allow skips SSO. Allowed countries: Europe (UN region 150) without Russia and
+# Belarus, plus Turkey and Cyprus (UN Western Asia). Unknown and private IPs aren't
+# matched by country rules.
 proxy-resources:
   oily-barbados-threadsnake:
     name: cwa
@@ -14,11 +18,39 @@ proxy-resources:
       sso-roles:
         - Member
     rules:
+      # Block other regions first, so the Kobo bypass below is limited too.
+      - {action: deny, match: country, value: RU, priority: 1}
+      - {action: deny, match: country, value: BY, priority: 2}
+      - {action: deny, match: region, value: "002", priority: 3} # Africa
+      - {action: deny, match: region, value: "019", priority: 4} # Americas
+      - {action: deny, match: region, value: "009", priority: 5} # Oceania
+      - {action: deny, match: region, value: "143", priority: 6} # Central Asia
+      - {action: deny, match: region, value: "030", priority: 7} # Eastern Asia
+      - {action: deny, match: region, value: "035", priority: 8} # South-eastern Asia
+      - {action: deny, match: region, value: "034", priority: 9} # Southern Asia
+      # Western Asia except Turkey and Cyprus.
+      - {action: deny, match: country, value: AM, priority: 10}
+      - {action: deny, match: country, value: AZ, priority: 11}
+      - {action: deny, match: country, value: BH, priority: 12}
+      - {action: deny, match: country, value: GE, priority: 13}
+      - {action: deny, match: country, value: IQ, priority: 14}
+      - {action: deny, match: country, value: IL, priority: 15}
+      - {action: deny, match: country, value: JO, priority: 16}
+      - {action: deny, match: country, value: KW, priority: 17}
+      - {action: deny, match: country, value: LB, priority: 18}
+      - {action: deny, match: country, value: OM, priority: 19}
+      - {action: deny, match: country, value: QA, priority: 20}
+      - {action: deny, match: country, value: SA, priority: 21}
+      - {action: deny, match: country, value: PS, priority: 22}
+      - {action: deny, match: country, value: SY, priority: 23}
+      - {action: deny, match: country, value: AE, priority: 24}
+      - {action: deny, match: country, value: YE, priority: 25}
       # No SSO for Kobo sync.
-      - action: allow
-        match: path
-        value: /kobo/*
-        priority: 1
+      - {action: allow, match: path, value: /kobo/*, priority: 26}
+      - {action: pass, match: region, value: "150", priority: 27}
+      - {action: pass, match: country, value: TR, priority: 28}
+      - {action: pass, match: country, value: CY, priority: 29}
+      - {action: deny, match: country, value: ALL, priority: 30}
     targets:
       - site: wooden-hoary-marmot
         method: http
@@ -37,6 +69,13 @@ proxy-resources:
       sso-enabled: true
       sso-roles:
         - Member
+    rules: &country-allow-list
+      - {action: deny, match: country, value: RU, priority: 1}
+      - {action: deny, match: country, value: BY, priority: 2}
+      - {action: pass, match: region, value: "150", priority: 3}
+      - {action: pass, match: country, value: TR, priority: 4}
+      - {action: pass, match: country, value: CY, priority: 5}
+      - {action: deny, match: country, value: ALL, priority: 6}
     targets:
       - site: wooden-hoary-marmot
         method: http
@@ -57,6 +96,7 @@ proxy-resources:
       sso-enabled: true
       sso-roles:
         - Member
+    rules: *country-allow-list
     targets:
       - site: wooden-hoary-marmot
         method: http
