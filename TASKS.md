@@ -110,7 +110,9 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Apply the reviewed Proxmox plan to import VMs 200/201 and template 9000; no Proxmox VM configuration changes were in the reviewed diff.
 - [x] Run a fresh Proxmox `tofu plan`; it reported no changes.
 - [x] Test Proxmox state reconstruction in isolation, including bootstrap file metadata and VM disk creation inputs; review the resulting plan for unexpected replacements. Keep normal local state out of Git. Done 2026-11-28 ([result](docs/opentofu-state-recovery.md#proxmox-exercise-2026-11-28)): the bootstrap files would have been replaced; fixed with `ignore_changes`, now 16 imports and four provider-only updates.
-- [ ] Extend PVE IaC to approved host/network/storage settings without changing the current VM disks or the iGPU/USB mappings unintentionally.
+- [x] Extend PVE IaC to approved host/network/storage settings without changing the current VM disks or the iGPU/USB mappings unintentionally. Host, network and storage were already in `host.tf`/`storage.tf` (plan clean 2026-11-28); added datacenter options (import-only, `keyboard` unchanged) and the Telegram notification target and matcher through `proxmox/scripts/notifications.sh`, because the provider has no notification resources. Firewall stays unmanaged (user decision 2026-11-28).
+- [x] Apply the datacenter-options import (2026-11-29: 1 imported, 0 changed; follow-up plan clean) and run `notifications.sh apply` and `test` (target `telegram` and matcher `telegram-alerts` created); the test message arrived in Telegram (user-confirmed 2026-11-29).
+- [x] Record PVE `rpool` topology and properties in `docs/hardware.md` (2026-11-28; serials omitted).
 - [x] Inspect VM 9000's generated Cloud-Init user-data; no `cicustom` snippet reference was found, and the non-secret defaults are recorded in `docs/recovery.md`.
 - [x] Configure the Debian 13 GenericCloud URL to follow Trixie's rolling `latest` image; do not recreate the experimental template unless it proves useful.
 - [x] Inspect the TrueNAS 25.10.8 export and declare 28 additional existing objects with imports: local accounts/groups, NFS/SSH and service boot flags, system settings, NTP/scrub, and alert targets. Preserve media Mapall mappings. No remote apply performed.
@@ -121,7 +123,7 @@ After Stage 2 decisions are recorded in `docs/backups.md`:
 - [x] Verify SSH access after hardening (user-confirmed 2026-11-13).
 - [x] Inspect supplied ZFS dataset properties and mirror status (2026-11-13); declare all ten non-internal filesystems, preserve explicit properties and inheritance, and prepare three additional dataset imports (31 new imports total).
 - [x] Inspect the supplied user dataset ACL inventory and declare matching non-recursive root permissions: users `0:0`/`755`, lc home `3001:3001`/`774`, basic POSIX entries only. Two permission imports included in the user-reported 33-import apply; no remote changes.
-- [ ] Capture full disk identifiers and pool properties before considering pool recreation; current definitions adopt the existing pool only.
+- [ ] Capture full TrueNAS `data` pool disk identifiers and pool properties before considering pool recreation ([procedure](docs/truenas-config-export.md#2-capture-zfs-properties-and-pool-layout); raw IDs go to homelab-secrets); current definitions adopt the existing pool only. Deferred 2026-11-28.
 
 ## Stage 5: Add naming, routing, and management services
 

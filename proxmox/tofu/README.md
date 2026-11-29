@@ -4,7 +4,7 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 
 | File | Manages |
 |---|---|
-| `host.tf` | APT repos (no-subscription on, enterprise PVE/Ceph off), DNS, time zone, `vmbr0` on `enp3s0` |
+| `host.tf` | APT repos (no-subscription on, enterprise PVE/Ceph off), datacenter options (`keyboard`), DNS, time zone, `vmbr0` on `enp3s0` |
 | `access.tf` | `tofu@pve` user and its Administrator ACL on `/` (the token itself is unmanaged) |
 | `storage.tf` | `local` (adds `snippets`, `import`) and `local-zfs` |
 | `hardware_mappings.tf` | PCI mapping `iGPU` (VM 200) and USB mapping `haos-radio` (VM 201) |
@@ -12,7 +12,7 @@ Host configuration and guests of node `pve` after the [unattended install](../in
 | `containers_vm.tf` | NixOS containers VM 200 (Debian cloud image as the nixos-anywhere bootstrap) |
 | `network.tf` | Reads `homelab-secrets/network.json` (addresses, MACs) |
 
-Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, `local`, `local-zfs`, `tofu@pve` and its ACL). Everything else is created. Imports for the rest, used only after losing state, are in `state-recovery-imports.tf.example` (not loaded).
+Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr0`, datacenter options, `local`, `local-zfs`, `tofu@pve` and its ACL). Everything else is created. Imports for the rest, used only after losing state, are in `state-recovery-imports.tf.example` (not loaded).
 
 ## Inputs
 
@@ -40,13 +40,26 @@ Import blocks only cover objects the installer or `first-boot.sh` creates (`vmbr
      -target=proxmox_acl.tofu_admin -target=proxmox_apt_standard_repository.no_subscription \
      -target=proxmox_apt_repository.enterprise -target=proxmox_apt_repository.ceph_enterprise \
      -target=proxmox_virtual_environment_dns.node -target=proxmox_virtual_environment_time.node \
-     -target=proxmox_hardware_mapping_pci.igpu -target=proxmox_hardware_mapping_usb.haos_radio'
+     -target=proxmox_hardware_mapping_pci.igpu -target=proxmox_hardware_mapping_usb.haos_radio \
+     -target=proxmox_cluster_options.datacenter'
    ```
 
-   Expect 5 imports and only additions or in-place updates of the imported objects (`local` gains `import`/`snippets`). Stop on any replacement, or on a change to the `vmbr0` address, gateway or ports: a wrong bridge setting cuts off the host. If an APT repository resource fails, check the real file paths with `ls /etc/apt/sources.list.d/` and fix `host.tf`. Then `tofu apply host.tfplan`.
+   Expect 6 imports and only additions or in-place updates of the imported objects (`local` gains `import`/`snippets`). Stop on any replacement, or on a change to the `vmbr0` address, gateway or ports: a wrong bridge setting cuts off the host. If an APT repository resource fails, check the real file paths with `ls /etc/apt/sources.list.d/` and fix `host.tf`. Then `tofu apply host.tfplan`.
 4. **HAOS VM 201.** Download the HAOS image for KVM (`haos_ova-<version>.qcow2.xz`) from the [HAOS releases](https://github.com/home-assistant/operating-system/releases) and decompress it, for example `xz -dk haos_ova-<version>.qcow2.xz`. Set `TF_VAR_haos_image_path` to the `.qcow2`, then plan with `-target=proxmox_virtual_environment_vm.haos`. Expect two additions (image, VM). Apply, open `http://<haos-address>:8123`, and restore the latest backup from TrueNAS. Then unset `TF_VAR_haos_image_path`. The next plan removes only the uploaded image.
 5. **Containers VM 200.** Plan the rest without `-target`. Review it, then follow [NixOS plan Phase 3](../../docs/nixos-containers-plan.md).
 6. A final plan without `-target` must show no changes.
+
+## Notifications
+
+The provider has no notification resources, so [`../scripts/notifications.sh`](../scripts/notifications.sh) declares them: webhook target `telegram` (the TrueNAS bot and chat, read from `homelab-secrets/truenas.yaml`) and matcher `telegram-alerts` for severities notice, warning, error and unknown (`unknown` includes system mail for root, such as ZFS events). Info, mostly package-update notices, is not sent. The built-in `mail-to-root` and `default-matcher` stay. From the repository root, in the devenv shell:
+
+```sh
+proxmox/scripts/notifications.sh plan    # live vs desired, no secrets shown
+proxmox/scripts/notifications.sh apply   # create or update
+proxmox/scripts/notifications.sh test    # send a test message
+```
+
+After a reinstall, run `apply` once the host layer is applied. Telegram rejects messages over 4096 characters, so very long notifications may fail; `journalctl -u pve-notify-worker` on the host shows delivery errors.
 
 ## Rules
 

@@ -18,6 +18,19 @@ Observed by read-only queries on 2026-11-07; the Proxmox host was reinstalled on
 
 Proxmox `local` (directory) and `local-zfs` (zvols) are areas of the ZFS root pool on this host's single NVMe device, not independent disks or failure domains. HAOS VM 201 and containers VM 200 share that drive.
 
+Root pool `rpool` (read-only check 2026-11-28, PVE 9.3.1):
+
+| Property | Value |
+|---|---|
+| Topology | One vdev, no redundancy: partition 3 of the Crucial NVMe, by-id path `nvme-CT500T500SSD8_<serial>-part3` (partitions 1–2 are the ESP and BIOS boot; the serial is omitted here) |
+| Size | 464 GiB; 17.5 GiB allocated (3 %), fragmentation 1 % |
+| Local pool properties | `ashift=12`, `bootfs=rpool/ROOT/pve-1`; all feature flags enabled, including `block_cloning` and `raidz_expansion` |
+| Dataset overrides | `rpool`: `compression=on`, `atime=on`, `relatime=on`, `sync=standard`; `rpool/ROOT/pve-1`: `acltype=posix` |
+| ARC | `zfs_arc_max` 2 GiB (`/etc/modprobe.d/zfs.conf`, from `zfs.arc-max` in `answer.toml`) |
+| Maintenance | Debian's `zfsutils-linux` cron: TRIM on the first Sunday and scrub on the second Sunday of each month, 00:24. No scrub has run yet (installed 2026-11-27) |
+
+The installer selects the disk by `filter.ID_MODEL` in `proxmox/install/answer.toml`, not by serial, so a same-model replacement installs unchanged.
+
 ## TrueNAS server
 
 | Component | Observed model/details |

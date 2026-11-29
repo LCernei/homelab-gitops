@@ -12,10 +12,10 @@ flowchart TB
         dns[Technitium DNS<br/>friendly local names]
         proxy[Local reverse proxy<br/>HTTPS and host routing]
         containers[NixOS containers VM]
-        apps[Jellyfin · CWA · qBittorrent · Newt<br/>future Pocket ID / TrueCommand]
+        apps[Komodo · Jellyfin · CWA · qBittorrent · BentoPDF · Newt<br/>future Pocket ID / TrueCommand]
         ha[Home Assistant OS VM]
         pve[Proxmox VE]
-        nas[TrueNAS<br/>NFS media and planned backups]
+        nas[TrueNAS<br/>NFS media and backups]
 
         router -->|DHCP: DNS server setting| clients
         clients -->|DNS queries| dns
@@ -23,8 +23,8 @@ flowchart TB
         proxy --> apps
         pve --> containers
         pve --> ha
-        containers <--> nas
-        ha -. planned backups .-> nas
+        containers <-->|NFS media · restic backups| nas
+        ha -->|weekly backups| nas
     end
 
     remote[Remote devices] --> pangolin[Pangolin remote access]

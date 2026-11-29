@@ -10,6 +10,11 @@ import {
   id = "${var.proxmox_node_name}:vmbr0"
 }
 
+import {
+  to = proxmox_cluster_options.datacenter
+  id = "cluster"
+}
+
 # --- Desired state ---
 
 # APT: no-subscription repository on, enterprise PVE and Ceph repositories off
@@ -32,6 +37,13 @@ resource "proxmox_apt_repository" "ceph_enterprise" {
   file_path = "/etc/apt/sources.list.d/ceph.sources"
   index     = 0
   enabled   = false
+}
+
+# Datacenter options (/etc/pve/datacenter.cfg). The installer writes only the keyboard
+# layout; everything else stays at PVE defaults. Notification targets and matchers are
+# not in the provider: see proxmox/scripts/notifications.sh.
+resource "proxmox_cluster_options" "datacenter" {
+  keyboard = "en-us"
 }
 
 resource "proxmox_virtual_environment_dns" "node" {
