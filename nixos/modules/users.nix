@@ -5,6 +5,8 @@ let
   adminKeys = [
     # Laptop key (also published at github.com/LCernei.keys).
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILLiuwJMXXgIzkye+AxzUQyvhHhyW++QsAU8eMwrmsge"
+    # JCernei (published at github.com/JCernei.keys).
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMwrcng5yf5Oy0oNoUrWRqnnX/CjOwYWHYlYcUG6H2+N"
   ];
 in
 {
