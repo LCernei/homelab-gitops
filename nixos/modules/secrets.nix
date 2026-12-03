@@ -77,6 +77,10 @@ in
         # Fine-grained GitHub token, read-only Contents on homelab-gitops. Not required
         # since the repository is public (2026-11-28); kept. Not in komodo.env: MongoDB reads that file too.
         "komodo/GITHUB_TOKEN" = { };
+        # Classic GitHub token (fine-grained ones don't work with GHCR), only
+        # `read:packages`, for pulling private ghcr.io images. Stacks select it with
+        # registry_provider = "ghcr.io", registry_account = "LCernei" (resources.toml).
+        "komodo/GHCR_TOKEN" = { };
       };
 
     templates =
@@ -103,6 +107,10 @@ in
             [[git_provider]]
             domain = "github.com"
             accounts = [{ username = "LCernei", token = "${ph "komodo" "GITHUB_TOKEN"}" }]
+
+            [[image_registry]]
+            domain = "ghcr.io"
+            accounts = [{ username = "LCernei", token = "${ph "komodo" "GHCR_TOKEN"}" }]
           '';
         };
       };
