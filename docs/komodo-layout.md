@@ -56,6 +56,7 @@ Each Stack clones the repository itself into `/srv/komodo/stacks/<name>`. A shar
 | `jellyfin` | `containers/jellyfin` | Joins `ingress`; maps `/dev/dri` with the `render` (303) and `video` (26) GIDs |
 | `qbittorrent` | `containers/qbittorrent` | |
 | `bentopdf` | `containers/bentopdf` | Joins `ingress`; stateless |
+| `driving` | `containers/driving` | Joins `ingress`; private GHCR image, pulled with registry account `LCernei` |
 | `newt` | `containers/newt` | Joins `ingress`; tunnel to Pangolin |
 
 ### Auto-sync

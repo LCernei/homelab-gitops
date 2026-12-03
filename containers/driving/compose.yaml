@@ -1,0 +1,24 @@
+name: driving
+services:
+  driving:
+    # Driving theory study app (private image from JCernei/driving-theory, pulled with
+    # Komodo's GHCR account). SQLite in /data; a daily consistent copy in /data/backup.
+    image: ghcr.io/jcernei/driving-theory:1.0.4
+    container_name: driving
+    restart: unless-stopped
+    volumes:
+      # Directory created by nixos/modules/appdata.nix.
+      - type: bind
+        source: /srv/appdata/driving
+        target: /data
+        bind:
+          create_host_path: false
+    # No host port: reachable only through Pangolin (SSO) on the ingress network.
+    networks:
+      - default
+      - ingress
+networks:
+  default: {}
+  ingress:
+    external: true
+    name: ingress

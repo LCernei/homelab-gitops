@@ -6,6 +6,7 @@ What is backed up, where, and how to restore it. Everything lands on TrueNAS; th
 |---|---|---|---|---|
 | Containers VM app data (`/srv/appdata`) | restic (`nixos/modules/backups.nix`) | `data/backups/containers`, repository `restic/` | Daily 03:30 (± 15 min); keep 7 daily, 5 weekly, 12 monthly | Yes, one app's config (2026-11-28) |
 | Komodo database | Komodo's scheduled dump into `/srv/appdata/komodo/backups`, then restic | Same as above | Komodo's backup schedule and rotation; then restic retention | Yes, into the live MongoDB (2026-11-28) |
+| Driving theory progress (SQLite) | The app's daily `VACUUM INTO` copy at `/srv/appdata/driving/backup/app.db`, then restic | Same as above | Daily copy (one kept); then restic retention | No |
 | Home Assistant OS | HAOS automatic backups | `data/backups/homeassistant` | Weekly, 3 copies, plus occasional manual backups | Yes, restored onto the recreated VM 201 (2026-11-27, user-reported) |
 | Books | ZFS snapshots | `data/media/books` | Sunday 03:15, kept 30 days | Snapshot operation confirmed (2026-11-13), no file restore recorded |
 | Containers VM OS, Proxmox host, VM hardware | Not backed up: rebuilt from this repository | Git | | Host reinstall and VM 200 install done 2026-11-27/28 |
@@ -22,6 +23,7 @@ Excluded:
 - `/srv/appdata/jellyfin/cache` and `/srv/appdata/jellyfin/config/data/trickplay`: regenerable.
 - `/srv/appdata/cwa/ingest`: transient; CWA imports and removes files.
 - `/srv/appdata/komodo/mongo`: live MongoDB files are not crash-consistent. The dumps in `/srv/appdata/komodo/backups` are backed up instead.
+- `/srv/appdata/driving/app.db*`: the live SQLite database and its WAL files. The app's daily copy in `/srv/appdata/driving/backup/` is backed up instead; to restore, stop the stack and copy it back to `app.db`.
 
 The share is restricted to `<containers-address>` and maps all clients to `homelab` (1000:1000), because restic runs as root on the VM and the NAS squashes root. The dataset is `1000:1000` mode `770`, defined with `prevent_destroy` in `truenas/tofu/containers_backup.tf` (NFS share ID 11).
 

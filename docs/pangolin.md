@@ -24,7 +24,7 @@ The Newt client on the containers VM reads `PANGOLIN_ENDPOINT`, `NEWT_ID` and `N
 
 ## Declarative resources (blueprint)
 
-Pangolin's resources for the containers VM's Newt site (`wooden-hoary-marmot`: cwa, jellyfin, BentoPDF) are defined in [`containers/newt/blueprint/blueprint.yaml`](../containers/newt/blueprint/blueprint.yaml). Newt reads it through `BLUEPRINT_FILE`, sends it at startup and whenever the file changes, and Pangolin creates or updates each resource by its key (the resource's niceId). Dashboard edits to these resources are overwritten on the next apply. Domains are written as `{{env.PANGOLIN_DOMAIN}}`, rendered from `homelab-secrets/network.json` into `newt.env`.
+Pangolin's resources for the containers VM's Newt site (`wooden-hoary-marmot`: cwa, jellyfin, BentoPDF, Driving theory) are defined in [`containers/newt/blueprint/blueprint.yaml`](../containers/newt/blueprint/blueprint.yaml). Newt reads it through `BLUEPRINT_FILE`, sends it at startup and whenever the file changes, and Pangolin creates or updates each resource by its key (the resource's niceId). Dashboard edits to these resources are overwritten on the next apply. Domains are written as `{{env.PANGOLIN_DOMAIN}}`, rendered from `homelab-secrets/network.json` into `newt.env`.
 
 Status: merged 2026-11-28; Komodo deploys it with Newt. cwa and jellyfin were first exported with `docker exec pangolin pangctl export-blueprints` on the Pangolin host; BentoPDF (`pdf.<domain>`) is new. All three allow SSO role `Member`. The file then dropped fields equal to Pangolin's defaults and gave every target an HTTP health check (every 30 s, unhealthy after three failures; Jellyfin on `/health`). Newt runs the checks from the `ingress` network and accepts any 2xx after redirects. Not yet verified: that applying it leaves the resources unchanged, and whether removing an entry deletes the resource (undocumented). Home Assistant (`left-cheesmans-gerbil`) and Music Assistant (`lumpy-aztec-mouse`) are on other sites, probably Newt add-ons on HAOS (unconfirmed), and remain dashboard-managed. Roles, users, and identity providers can't be created by blueprints.
 
@@ -52,7 +52,7 @@ A change to only a health check reaches Newt on its next reconnect, not when the
 
 ### Country rules
 
-Allowed: Europe (UN M.49 region 150) without Russia and Belarus, plus Turkey and Cyprus. cwa, jellyfin and BentoPDF get them from the blueprint. cwa blocks every other region first so its Kobo bypass is limited too. Home Assistant and Music Assistant are dashboard-managed; give them the same six rules: deny country RU, deny country BY, pass region 150, pass country TR, pass country CY, deny country ALL (priorities 1–6). The rules don't cover the Pangolin dashboard itself. The GeoLite2 databases update weekly (below).
+Allowed: Europe (UN M.49 region 150) without Russia and Belarus, plus Turkey and Cyprus. cwa, jellyfin, BentoPDF and Driving theory get them from the blueprint. cwa blocks every other region first so its Kobo bypass is limited too. Home Assistant and Music Assistant are dashboard-managed; give them the same six rules: deny country RU, deny country BY, pass region 150, pass country TR, pass country CY, deny country ALL (priorities 1–6). The rules don't cover the Pangolin dashboard itself. The GeoLite2 databases update weekly (below).
 
 ## Email (SMTP)
 

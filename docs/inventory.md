@@ -26,10 +26,11 @@ All app Compose files live in `containers/<app>/compose.yaml` and deploy as Komo
 | Calibre-Web Automated | `crocodilestick/calibre-web-automated:v4.0.8` | 8083 | `/srv/appdata/cwa/config`; `/srv/appdata/cwa/ingest` (transient) | `/mnt/data/media/books` | `cwa.env` (optional Hardcover token) |
 | qBittorrent | `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls490` | 8080, 6881/tcp+udp | `/srv/appdata/qbittorrent/config` | `/mnt/data/media` | None |
 | BentoPDF | `bentopdfteam/bentopdf-simple:2.8.12` | 3000 (container 8080) | None (client-side processing) | None | None |
+| Driving theory | `ghcr.io/jcernei/driving-theory:1.0.0` (private) | None (container 3000, `ingress` only) | `/srv/appdata/driving` (SQLite; daily copy in `backup/`) | None | GHCR pull via Komodo registry account `LCernei` |
 | Newt | `fosrl/newt:1.20.1` | None | None | None | `newt.env` |
 | Komodo Core, Periphery, MongoDB | `komodo-core`/`komodo-periphery:2.3.4`, `mongo:9.0.8` | 9120 (Core UI) | `/srv/appdata/komodo/{mongo,keys,backups}`; `/srv/komodo` (clones, regenerable) | None | `komodo.env`, `komodo-core.config.toml` |
 
-Jellyfin, CWA, BentoPDF and Newt share the external Docker bridge network `ingress`, created by the `docker-network-ingress` unit. Secrets come from `homelab-secrets/containers.yaml` (sops-nix) and are written as plain root-only files to `/run/compose-env/` on every boot and deploy (`nixos/modules/secrets.nix`). Image tags are pinned; Renovate opens update PRs (`renovate.json`).
+Jellyfin, CWA, BentoPDF, Driving theory and Newt share the external Docker bridge network `ingress`, created by the `docker-network-ingress` unit. Secrets come from `homelab-secrets/containers.yaml` (sops-nix) and are written as plain root-only files to `/run/compose-env/` on every boot and deploy (`nixos/modules/secrets.nix`). Image tags are pinned; Renovate opens update PRs (`renovate.json`).
 
 ## Storage
 

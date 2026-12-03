@@ -43,6 +43,9 @@ in
         # Live MongoDB files are not crash-consistent; Komodo's scheduled dumps in
         # /srv/appdata/komodo/backups are backed up instead.
         "/srv/appdata/komodo/mongo"
+        # Live SQLite (WAL) files; the app writes a consistent copy to
+        # /srv/appdata/driving/backup/app.db every day, which is backed up instead.
+        "/srv/appdata/driving/app.db*"
       ];
       timerConfig = {
         OnCalendar = "03:30";

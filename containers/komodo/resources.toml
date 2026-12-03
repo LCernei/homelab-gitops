@@ -98,3 +98,16 @@ repo = "LCernei/homelab-gitops"
 git_account = "LCernei"
 branch = "master"
 run_directory = "containers/bentopdf"
+
+[[stack]]
+name = "driving"
+deploy = true
+[stack.config]
+server = "containers"
+repo = "LCernei/homelab-gitops"
+git_account = "LCernei"
+branch = "master"
+run_directory = "containers/driving"
+# Private image on ghcr.io: log in with Core's GHCR account first.
+registry_provider = "ghcr.io"
+registry_account = "LCernei"
