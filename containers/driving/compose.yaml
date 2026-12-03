@@ -3,7 +3,7 @@ services:
   driving:
     # Driving theory study app (private image from JCernei/driving-theory, pulled with
     # Komodo's GHCR account). SQLite in /data; a daily consistent copy in /data/backup.
-    image: ghcr.io/jcernei/driving-theory:1.0.2
+    image: ghcr.io/jcernei/driving-theory:1.0.3
     container_name: driving
     restart: unless-stopped
     volumes:
