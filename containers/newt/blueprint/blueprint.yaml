@@ -108,3 +108,25 @@ proxy-resources:
           port: 8080
           scheme: http
           unhealthy-threshold: 3
+  driving:
+    name: Driving theory
+    mode: http
+    full-domain: driving.{{env.PANGOLIN_DOMAIN}}
+    auth:
+      sso-enabled: true
+      sso-roles:
+        - Member
+    rules: *country-allow-list
+    targets:
+      - site: wooden-hoary-marmot
+        method: http
+        # Container port on the ingress network.
+        hostname: driving
+        port: 3000
+        healthcheck:
+          hostname: driving
+          port: 3000
+          scheme: http
+          # 200 "ok" once the database opens.
+          path: /healthz
+          unhealthy-threshold: 3

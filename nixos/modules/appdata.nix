@@ -70,6 +70,7 @@ in
       };
       "/srv/appdata/cwa/config" = { };
       "/srv/appdata/cwa/ingest" = { };
+      "/srv/appdata/driving" = { };
       "/srv/appdata/jellyfin/config" = { };
       "/srv/appdata/jellyfin/cache" = { };
       "/srv/appdata/qbittorrent/config" = { };
